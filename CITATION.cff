@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Ephymeris in your research, please cite it as below."
+type: software
+title: Ephymeris
+abstract: >-
+  A desktop app for rodent behavior sessions. It runs up to six behavior boxes,
+  each on an Arduino Mega 2560, records every animal's events as they happen,
+  keeps the lab's records and analyses the results.
+authors:
+  - family-names: Johnston
+    given-names: Chase Nathaniel
+    affiliation: Hart Lab, University of Maryland
+    orcid: "https://orcid.org/0009-0008-4135-5787"
+repository-code: "https://github.com/Chase-NJ/Ephymeris"
+url: "https://github.com/Chase-NJ/Ephymeris/releases"
+license: MIT
+keywords:
+  - neuroscience
+  - rodent behavior
+  - olfaction
+  - Arduino
+  - data acquisition

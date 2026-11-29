@@ -1,4 +1,4 @@
-# Every push to main: run the same suites a maintainer runs by hand (README "Commands").
+# Every push to main: run the same suites a maintainer runs by hand (DEVELOPING.md "Commands").
 # Nothing here touches hardware; the tests that need arduino-cli, RHX or the lab's
 # probe maps skip themselves when those are absent.
 

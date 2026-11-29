@@ -300,8 +300,8 @@ Tried, then abandoned. Don't retry one without reading why.
   code does now.
 - **Parallel branches collide over "the next number"** (`INTERP`, schema versions, generated protocol
   files). Take the number at merge time, and regenerate after rebasing.
-- **When a doc is added**, update the CLAUDE.md map, the README's documentation table and the agents'
-  domain notes; `test_doc_links.py` finds new docs on its own.
+- **When a doc is added**, update the README's Docs line and documentation list, and each machine's
+  untracked agent notes (`CLAUDE.md`, `docs/agents/`); `test_doc_links.py` finds new docs on its own.
 - **Never let a tool read the legacy fixtures** (`sidecar/tests/fixtures/legacy_*.json`): one grep put
   720 KB into an agent's context.
 - **`main` is protected** by a ruleset: changes arrive by pull request, with linear history and signed

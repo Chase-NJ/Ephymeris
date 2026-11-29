@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/Chase-NJ/Ephymeris.git"
   },
-  "license": "ISC",
+  "license": "MIT",
   "scripts": {
     "predev": "node scripts/gen-protocol.mjs",
     "dev": "vite",

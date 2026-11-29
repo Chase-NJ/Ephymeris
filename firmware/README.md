@@ -210,3 +210,8 @@ trial comes back, and `END_TRIAL`. Reference sequences and the outcome set:
 
 More: [TASKS.md › Firmware](../docs/TASKS.md#firmware) and
 [ARCHITECTURE.md › Hardware utility baseline](../docs/ARCHITECTURE.md#hardware-utility-baseline).
+
+## License
+
+The sketches and the BehaviorBox library are under the MIT License, like the rest of Ephymeris: see
+[LICENSE](../LICENSE).

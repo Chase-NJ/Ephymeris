@@ -1,5 +1,8 @@
 .DS_Store
 
+# Editor settings: personal to each machine.
+.vscode/
+
 # Agent tooling: local to each machine, never needed to build or run the app.
 CLAUDE.md
 CLAUDE.local.md

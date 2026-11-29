@@ -1,5 +1,9 @@
 # Ephymeris
 
+[![Check](https://github.com/Chase-NJ/Ephymeris/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Chase-NJ/Ephymeris/actions/workflows/check.yml)
+[![License](https://img.shields.io/github/license/Chase-NJ/Ephymeris)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Chase-NJ/Ephymeris?include_prereleases)](https://github.com/Chase-NJ/Ephymeris/releases)
+
 Ephymeris is the Hart Lab's desktop app for rodent behaviour sessions. It runs up to six behaviour boxes,
 each driven by an Arduino Mega2560 board, and records what every animal does into that animal's own file
 as it happens. It also keeps the lab's records, analyses the results, and can run an Intan RHX
@@ -7,6 +11,16 @@ electrophysiology recording alongside.
 
 This page is for someone deciding whether to trust it with an experiment: what it does, how it protects
 data, what has been tested, and what has not.
+
+**Contents:** [What it does](#what-it-does-for-an-experiment) ·
+[How data is protected](#how-a-sessions-data-is-protected) · [Verification](#verification) ·
+[Install](#install) · [Documentation](#documentation) · [License](#license)
+
+**Docs:** [User guide](docs/USER-GUIDE.md) · [Recording](docs/RECORDING.md) ·
+[Analytics](sidecar/ephymeris_sidecar/analytics/ANALYTICS.md) · [Data](docs/DATA.md) ·
+[Tasks](docs/TASKS.md) · [Architecture](docs/ARCHITECTURE.md) · [Developing](docs/DEVELOPING.md) ·
+[Protocol](docs/PROTOCOL.md) · [Glossary](GLOSSARY.md) · [Decisions](docs/adr/DECISIONS.md) ·
+[Lessons](docs/LESSONS.md)
 
 <img src="docs/images/box-tile.webp" alt="One running box: its clock, a green IN_SESSION chip and two live accuracies, each with n=10" width="348">
 
@@ -63,7 +77,7 @@ happened in the cases it tried, not a proof for every case.
 | C | **A box refuses settings that differ**: a line cut short, a value cut short, an unknown setting, a value the box would alter, an older box program | 5 of 5 refused |
 | D | **Stored runs score as they did**: 37 real run files and 2 deliberately damaged ones re-scored; 122 more cases compared with the scoring code this version replaced | 39 of 39 and 122 of 122 identical |
 | E | **Live numbers equal stored numbers**: the same events scored one at a time, as in a session, and all at once, as in Analytics | 3 of 3 equal |
-| F | **The lab's archive, re-scored** and compared with a fingerprint taken from the earlier scoring code | 680 runs (1,334,156 events, 107,292 trials), 12 of 13 task groups: identical |
+| F | **The lab's archive, re-scored** and compared with a fingerprint taken from the earlier scoring code | 680 runs (1,334,156 events, 107,292 trials) in the 12 task groups unchanged since the fingerprint: identical |
 | G | **A moved file is checked before its original goes**, including 8 crashes staged mid-move | 99 of 99 tests passed |
 | H | **The simulator repeats itself**: one random seed twice, then another seed | Same events; different with the other seed |
 | I | **The whole suite**: the app's engine on macOS, Windows and Linux; the screen's calculations; the box programs | 2,874, 2,862 and 2,870 passed; 576 passed; 3 of 3 scripts passed |
@@ -97,8 +111,10 @@ Intan RHX or the lab's files skip themselves: 19 on macOS.
 - **Tests A and B stop the program; none cuts power to a real PC**, so the disk itself is not tested.
 - **D, E and F show the scoring has not changed, not that it suits your task.** The rules are in
   [ANALYTICS.md](sidecar/ephymeris_sidecar/analytics/ANALYTICS.md#how-a-strobe-stream-is-scored).
-- **F covers the archive as it stood at 732 runs.** It has since gained 72: one task group grew and one
-  is new, so those two await a new fingerprint and test F reports them as failures.
+- **F covers the archive as it stood at 732 runs.** It has since gained 72: 28 in one task group and a
+  new group of 44. The fingerprint is one value per group, taken before those runs existed, so test F
+  has nothing to compare the two groups with and flags them. That shows the archive grew; it says
+  nothing either way about their scoring.
 
 The maintained list is in [DEVELOPING.md](docs/DEVELOPING.md#not-yet-done).
 
@@ -143,3 +159,9 @@ Installing, updating and uninstalling never touch your data. Ephymeris keeps its
 - [GLOSSARY.md](GLOSSARY.md): the exact meaning of each term
 - [DECISIONS.md](docs/adr/DECISIONS.md): why each decision was made
 - [LESSONS.md](docs/LESSONS.md): the principles and lessons
+
+## License
+
+Ephymeris is open source under the [MIT License](LICENSE): you may use, change and share it, keeping
+the copyright notice. The Arduino CLI and Google interface definitions in `sidecar/proto/`, and the code
+generated from them, stay under their own Apache 2.0 license.

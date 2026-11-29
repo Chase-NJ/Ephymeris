@@ -5,7 +5,7 @@
 
 appId: edu.hartlab.ephymeris
 productName: Ephymeris
-copyright: Hart Lab
+copyright: Copyright © 2026 Chase Nathaniel Johnston
 
 directories:
   output: release

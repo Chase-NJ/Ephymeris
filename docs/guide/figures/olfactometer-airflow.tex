@@ -1,0 +1,34 @@
+% One odor line of the 12-odor olfactometer, after "Air path" in its design record (Rev D.6),
+% and the vacuum branch as the firmware describes it (rig/schema/channels.v1.json, vacuum).
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  blk/.style={draw=rule,line width=0.7pt,rounded corners=3pt,fill=white,align=center,
+    minimum width=1.95cm,minimum height=1.25cm,inner sep=3pt},
+  resin/.style={blk,fill=tint,draw=accent!55},
+  note/.style={font=\sffamily\scriptsize,text=muted,align=left,inner sep=2pt},
+  flow/.style={-{Stealth[length=5pt,width=4pt]},line width=0.7pt,draw=ink}]
+
+  \node[resin] (manifold)  at (0,0)     {\textbf{Inlet manifold}\\one feed into 12};
+  \node[blk]   (valve)     at (2.45,0)  {\textbf{Odor valve}\\normally closed};
+  \node[resin] (vial)      at (4.9,0)   {\textbf{Seal cap, vial}\\air sweeps the\\headspace};
+  \node[blk]   (check)     at (7.35,0)  {\textbf{Check valve}\\opens at 0.5\,psi};
+  \node[resin] (collector) at (9.8,0)   {\textbf{Collector}\\12 lines into one};
+  \node[blk]   (port)      at (12.8,0)  {\textbf{Odor port}\\the animal\\samples here};
+  \node[blk]   (vacuum)    at (11.35,-1.8) {\textbf{Vacuum valve}\\normally open};
+
+  \draw[flow] (-1.55,0) -- node[note,above,align=center,inner sep=1.5pt] {air\\in} (manifold.west);
+  \draw[flow] (manifold) -- (valve);
+  \draw[flow] (valve) -- (vial);
+  \draw[flow] (vial) -- (check);
+  \draw[flow] (check) -- (collector);
+  \draw[flow] (collector) -- (port);
+  \fill[ink] (11.35,0) circle (1.6pt);
+  \draw[flow] (11.35,0) -- (vacuum.north);
+  \draw[flow] (vacuum.east) -- ++(0.45,0) node[note,right,inner sep=1pt] {out};
+  \node[note,anchor=east,align=right] at (9.0,-1.8) {open: odor is drawn off\\closed: odor reaches the port};
+
+  \node[draw=muted,dashed,line width=0.5pt,rounded corners=5pt,inner xsep=6pt,inner ysep=9pt,
+        fit=(valve)(vial)(check)] (line) {};
+  \node[note,anchor=south west,inner sep=1pt] at ([yshift=2pt]line.north west)
+        {one of twelve identical lines};
+\end{tikzpicture}

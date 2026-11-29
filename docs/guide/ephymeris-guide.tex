@@ -1,0 +1,373 @@
+% Ephymeris user guide. Build: latexmk (XeLaTeX, see .latexmkrc) or `tectonic ephymeris-guide.tex`.
+% Draft shows the "yours to write" boxes; \usepackage[final]{ephyguide} hides them.
+\documentclass[10pt]{article}
+\usepackage{ephyguide}
+
+\begin{document}
+
+\guidetitle{Ephymeris}{User guide}
+  {Chase Nathaniel Johnston \textcolor{muted}{\,·\,} Hart Lab, University of Maryland}
+  {Version 2.0.0-beta \,·\, November 2026 \,·\, MIT License \,·\,
+   \href{https://github.com/Chase-NJ/Ephymeris}{github.com/Chase-NJ/Ephymeris}}
+
+% =====================================================================================
+\section{What Ephymeris is, and why I built it}
+
+Ephymeris is a desktop app that runs and collects data from up to six rodent behavior boxes at once,
+each on an Arduino Mega 2560. Data is collected as timestamped serial events and written to each
+animal's own file as they happen.
+
+It replaces the lab's former MATLAB data acquisition pipeline, which struggled to run multiple boxes
+at once and to save data in real time. The process is largely identical: Python now reads the
+Arduino's serial strobes and saves them for analysis. Python's extensive scientific libraries and
+its ability to read several serial ports at once without blocking made it the obvious choice.
+
+The firmware improved during the development of Ephymeris, allowing six sketches, each representing
+a different task and differing by only one substantive line, to become one. The differences between the sketches moved to two places: at compile time, into two generated
+headers (trial table, pin map, strobe codes); at session start, onto \texttt{SET} lines that the app
+confirms by checksum. One flashed program can then serve six boxes with different task parameters.
+
+I wanted it to be open source. Most of the existing plug-and-play behavioral data acquisition systems
+are proprietary and extraordinarily overpriced.
+
+{\sffamily\footnotesize\color{muted}MIT License \,·\, Source:
+\href{https://github.com/Chase-NJ/Ephymeris}{github.com/Chase-NJ/Ephymeris} \,·\, Installers:
+\href{https://github.com/Chase-NJ/Ephymeris/releases}{github.com/Chase-NJ/Ephymeris/releases}\par}
+
+% =====================================================================================
+\section{Architecture at a glance}
+
+\begin{itemize}[itemsep=0.45em]
+  \item \textbf{Python owns all state.} This avoids all kinds of bugs, including the most harmful
+    class: plausible but wrong data.
+  \item \textbf{One owner per serial port.} We label boxes by number and identify them by hardware
+    ID, not by a COM address, since Windows will just change those sometimes!
+  \item \textbf{No optional process should conflict with a session.} This includes backup copies of
+    data and an RHX that is not responding.
+  \item \textbf{The window and the engine are separate programs.} The Python sidecar does everything
+    that touches an experiment; the Electron shell only starts it, shows the window and installs
+    updates. A session's logic can then be tested with no window open, and whoever maintains
+    Ephymeris after I graduate needs Python and perhaps TypeScript, nothing more. Electron also
+    carries its own browser engine, so a copy installed today will draw the same in five years.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \scalebox{0.9}{\input{figures/architecture}}
+  \caption{Three processes on one PC. The Electron shell starts the Python sidecar and serves the
+    React webview; the webview and the sidecar speak over one local WebSocket. Only the sidecar
+    touches a serial port, the database, a session file or Intan RHX. After the diagram in
+    \src{docs/ARCHITECTURE.md}, section Overview.}
+  \label{fig:architecture}
+\end{figure}
+
+% =====================================================================================
+\section{Running a session}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[b]{0.47\linewidth}
+    \begin{subfigure}[t]{\linewidth}\centering
+      \figslot{figures/mission-control.png}{\linewidth}{7cm}{Mission Control, six boxes running}
+      \caption{Mission Control, 2 minutes 40 seconds into a session on six boxes}
+    \end{subfigure}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.5\linewidth}
+    \begin{subfigure}[t]{\linewidth}\centering
+      \figslot{figures/box-tile.png}{\linewidth}{3cm}{One box tile}
+      \caption{Box 1: 43 trials offered, 40 completed, 33 correct, and each condition's rolling
+        accuracy with the trials behind it}
+    \end{subfigure}\par\vspace{0.6em}
+    \begin{subfigure}[t]{\linewidth}\centering
+      \figslot{figures/trial-flow.png}{\linewidth}{3.6cm}{Trial flow}
+      \caption{Trial flow: the paths a trial can take, with the box's current state lit}
+    \end{subfigure}
+  \end{minipage}
+  \caption{A session on six boxes running the task \texttt{GRGL}. The boards here are simulated and
+    ran at three times real speed, so the trial rates are not a real rig's.}
+  \label{fig:mission-control}
+\end{figure}
+
+\begin{minipage}[t]{0.63\linewidth}
+\vspace{0pt}
+\begin{enumerate}[label=\textcolor{accent}{\sffamily\bfseries\arabic*},leftmargin=1.8em,itemsep=0.45em]
+  \item \textbf{Start.} On the Dashboard, choose \textsf{Start a Session}, then the cohort, the prefix
+    and the session number.
+  \item \textbf{Assign.} On the \textsf{Who runs where} step, check each animal's box and choose the
+    task every box runs.
+  \item \textbf{Place.} Put the animals in, in box-number order; each box loads its program.
+  \item \textbf{Run.} In Mission Control, choose \textsf{Start All} and watch until every box
+    finishes (Figure~\ref{fig:mission-control}).
+  \item \textbf{End.} Choose \textsf{End Session}, then read the results in Analytics
+    (Figure~\ref{fig:strategy}).
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\linewidth}
+\vspace{0pt}\centering
+  \figslot{figures/strategy-space.png}{0.86\linewidth}{6cm}{Strategy space}
+  \captionof{figure}{Strategy space, in Analytics: accuracy at the right well against the left,
+    one point per animal per session. A simulated box replays one trial sequence, so four sessions
+    overlap here.}
+  \label{fig:strategy}
+\end{minipage}
+
+% =====================================================================================
+\section{How the data is protected}
+
+As scientists, we care about one thing above all: the data. Ephymeris takes multiple steps to ensure
+that your data is protected, never lost, and never overwritten. A box will start only with the
+parameters it receives from Ephymeris (your configured task design). Writing each event to disk before
+the next is handled ensures that everything recorded so far is preserved, even in the event of a
+mid-session power outage. Finally, each trial is decodable entirely from the event stream, leaving no
+room for guesswork in the analysis.
+
+\subsection{A box starts on the parameters it was sent, or not at all}
+
+\begin{codeblock}{On the board: each accepted
+  \texttt{KEY=value} token is counted and folded into a CRC-32, one bit at a time.
+  \protect\src{firmware/libraries/BehaviorBox/BehaviorBox.h}, lines 951--970.}{lst:crc-board}
+\begin{lstlisting}[style=ino]
+inline void crc32Feed(ParamAudit &a, const char *s, size_t n)
+{
+  for (size_t i = 0; i < n; i++)
+  {
+    a.crc ^= (uint8_t)s[i];
+    for (int bit = 0; bit < 8; bit++)
+      a.crc = (a.crc >> 1) ^ (0xEDB88320UL & (0UL - (a.crc & 1UL)));
+  }
+}
+
+/*  Count one accepted token and hash it as the host wrote it. */
+inline void auditAccept(ParamAudit &a, const char *key, const char *value)
+{
+  if (a.accepted > 0)
+    crc32Feed(a, " ", 1);
+  crc32Feed(a, key, strlen(key));
+  crc32Feed(a, "=", 1);
+  crc32Feed(a, value, strlen(value));
+  a.accepted++;
+}
+\end{lstlisting}
+\end{codeblock}
+
+\begin{codeblock}{On the host: the same CRC-32 over the tokens
+  sent, and a start refused unless the board's count and checksum both match.
+  \protect\src{sidecar/ephymeris_sidecar/tasks/start_command.py}, lines 109--113 and 123--156.}{lst:crc-host}
+\begin{lstlisting}[style=py]
+    @property
+    def crc32(self) -> int:
+        """The standard CRC-32 over the tokens joined by single spaces — what
+        the board computes over the tokens it received, in the order received."""
+        return zlib.crc32(" ".join(self.tokens).encode("utf-8"))
+(*@\cut@*)
+    def verify(self, reply: ParamsReply | None) -> None:
+(*@\cut@*)
+        if reply.count != self.count:
+(*@\cut@*)
+        if reply.crc32 != self.crc32:
+            raise StartRefused(
+(*@\cut@*)
+\end{lstlisting}
+\end{codeblock}
+
+\subsection{Every event is on the disk before the next}
+
+\begin{codeblock}{One strobe is appended to the animal's
+  \texttt{.tsv}, flushed and \texttt{fsync}'d before \texttt{record} returns.
+  \protect\src{sidecar/ephymeris_sidecar/sessions/writer.py}, lines 265--275 and 338--341.}{lst:fsync}
+\begin{lstlisting}[style=py]
+    def record(self, code: int, timestamp: int) -> None:
+        """Append one strobe to memory and to the `.tsv`, fsync'd (`DATA.md#written-live`)."""
+        if self._finalized:
+            return
+        self._events.append([code, timestamp])
+        try:
+            # Exactly the board's own line format — no transformation.
+            self._tsv.write(f"{code}\t{timestamp}\n")
+            self._flush()
+        except OSError as exc:
+            raise WriteError(f"write to {self._tsv_path} failed: {exc}") from exc
+(*@\cut@*)
+    def _flush(self) -> None:
+        assert self._tsv is not None
+        self._tsv.flush()
+        os.fsync(self._tsv.fileno())
+\end{lstlisting}
+\end{codeblock}
+
+\subsection{The stream says what each trial was}
+
+\begin{codeblock}{Written: every trial opens with a header
+  naming the answer it rewards and its row of the trial table, and closes with
+  \texttt{END\_TRIAL}. \protect\src{firmware/libraries/BehaviorBox/BehaviorBox.h}, lines 1871--1879 and
+  1886--1891.}{lst:grammar-write}
+\begin{lstlisting}[style=ino]
+inline void emitTrialHeader(TrialClock &clock, const TrialType &trial)
+{
+  emitStrobe(clock, BF_TRIAL_START);
+  if (!trial.isGo)
+    emitStrobe(clock, BF_TRIAL_NO_GO);
+  else
+    emitStrobe(clock, trial.correctWell == rightWell ? BF_TRIAL_GO_RIGHT : BF_TRIAL_GO_LEFT);
+  emitStrobe(clock, trial.typeCode);
+}
+(*@\cut@*)
+inline void emitTrialFooter(TrialClock &clock, bool repeats)
+{
+  if (repeats)
+    emitStrobe(clock, BF_INVALID_TRIAL);
+  emitStrobe(clock, BF_END_TRIAL);
+}
+\end{lstlisting}
+\end{codeblock}
+
+\begin{codeblock}{Read back: the stream is cut at each
+  header, and a trial's outcome is the one outcome code inside its span.
+  \protect\src{sidecar/ephymeris_sidecar/analytics/stream/grammar2.py}, lines 290--293 and 312--321.}{lst:grammar-read}
+\begin{lstlisting}[style=py]
+def _spans(pairs: list[tuple[int, int | None]], names: dict[str, int], base: int | None) -> list[_Span]:
+(*@\cut@*)
+    starts = [i for i, (code, _) in enumerate(pairs) if code == header]
+(*@\cut@*)
+def _outcome_of(span: _Span, side: str | None) -> tuple[str, int, int | None, str] | None:
+    """The trial's one outcome: (name, strobe index, ms, class)."""
+    for name, index, ms in span.strobes:
+        klass = OUTCOME_CLASS.get(name or "")
+        if klass is None:
+            continue
+        if klass == "wrong_response" and side == "withhold":
+            klass = "false_alarm"
+        return name or "", index, ms, klass
+    return None
+\end{lstlisting}
+\end{codeblock}
+
+% =====================================================================================
+\section{Validation}
+
+\vspace{0.3em}
+\stat{680}{runs from the lab's archive, re-scored}\hfill
+\stat{1.33\,M}{events}\hfill
+\stat{107,292}{trials}\hfill
+\stat{identical}{to the scoring code this version replaced}
+\vspace{0.6em}
+
+\begin{table}[H]
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth} L >{\raggedright\arraybackslash}p{0.24\linewidth}@{}}
+    \toprule
+    \thead{Claim} & \thead{How it was tested} & \thead{Result} \\
+    \midrule
+    A crash loses no recorded event & A recorder wrote 8 events and was killed outright, 100 times & 100 of 100 complete \\
+    A power cut leaves nothing half-written & Cut during the \texttt{.json}, the \texttt{.mat} and a recovery & 3 of 3 whole or absent \\
+    A box refuses settings that differ & Five damaged or outdated parameter exchanges & 5 of 5 refused \\
+    Stored runs score as they did & 39 run files re-scored; 122 cases against the replaced scorer & All identical \\
+    Live numbers equal stored numbers & The same events scored one at a time and all at once & 3 of 3 equal \\
+    \textbf{The archive re-scores identically} & \textbf{680 runs, 1,334,156 events, 107,292 trials} & \textbf{Identical} \\
+    A moved file is checked before its original goes & Transfers, including 8 crashes staged mid-move & 99 of 99 passed \\
+    The whole suite & Sidecar on macOS, Windows and Linux; webview; firmware & 2,874, 2,862 and 2,870; 576; 3 of 3 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Measured on 2026-11-23 on version 2.0.0-beta.19 with the project's automated tests. The
+    archive row covers the 12 task groups unchanged since its fingerprint was taken; two groups
+    added to since are not compared. Condensed from \src{README.md}, section \emph{Verification},
+    which also lists what has not been verified.}
+  \label{tab:validation}
+\end{table}
+
+% =====================================================================================
+\section{Hardware}
+
+\begin{table}[H]
+  \footnotesize
+  \input{figures/io-map}
+  \caption{The I/O map of one box on an Arduino Mega 2560 R3. Generated from
+    \src{sidecar/ephymeris_sidecar/rig/hardware/behaviorbox_mega2560.v1.json} and
+    \src{rig/schema/channels.v1.json} by \src{docs/guide/make_io_map.py}.}
+  \label{tab:io-map}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{\linewidth}\centering
+    \figslot{figures/io-schematic-sensors.png}{0.78\linewidth}{5cm}{I/O schematic, power and sensors}
+    \caption{Power buses and the three beam sensors}
+  \end{subfigure}\par\vspace{0.8em}
+  \begin{subfigure}[t]{\linewidth}\centering
+    \figslot{figures/io-schematic-outputs.png}{0.58\linewidth}{5cm}{I/O schematic, outputs}
+    \caption{Odor valves, house light, vacuum valve and reward solenoids}
+  \end{subfigure}
+  \caption{The lab's wiring diagram for one box. Green marks a pin in use; red marks the two serial
+    pins, left free. Every pin agrees with Table~\ref{tab:io-map}; the sync pulse on D49 is not drawn,
+    and the diagram's house light is the table's trial light. The solenoids run from a 12\,V supply
+    bussed from VIN. Board drawing by Arduino, CC BY-SA 4.0.}
+  \label{fig:io-schematic}
+\end{figure}
+
+\subsection{Modifications}
+
+The lab's wiring drove each valve from breadboarded transistor boards, with loose leads to every valve
+and sensor (Figure~\ref{fig:io-schematic}). I replaced it with a driver board
+and a redesigned olfactometer. I have built and tested both.
+
+\textbf{The driver board.} It is a shield: it plugs straight onto the Mega, and three ULN2803A chips
+switch the seventeen 12\,V valves from the same seventeen pins the firmware already used. One ribbon
+runs to a passive hub on the olfactometer and one to a hub on the odor panel, so any valve or sensor
+unplugs without a soldering iron. The 12\,V supply enters at the olfactometer hub and never reaches
+the Mega, which runs on USB. An LED beside each line is lit by the Arduino pin itself, so it shows
+what the Mega is asking for even with the 12\,V off: a lit LED and a silent valve puts the fault
+after the driver. The panel connector is laid out so that a ribbon plugged in backwards cannot put
+12\,V on a logic line. The board passed Fusion's design-rule check before fabrication.
+
+\textbf{The olfactometer} (Figure~\ref{fig:airflow}). Its twelve odor lines are one part repeated by
+rotation, with every tube cut to the same length, so each odor reaches the port at the same delay
+after its valve opens. A normally closed valve sits upstream of each vial and seals an idle line from
+fresh air. A check valve sits downstream, so odor from the active line cannot back up into an idle
+vial. The tubing after the valve is FEP-lined, which takes up far less odorant than urethane or vinyl
+and so carries less odor over between sessions. The model is fully parametric in Fusion: its
+dimensions follow from a set of parameters, the number of vials among them.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/olfactometer-airflow}
+  \caption{The air path of one odor line. Carrier air is split twelve ways and passes a line only
+    while that line's valve is open; the lines rejoin in the collector. Tinted blocks are the printed
+    resin parts that touch odor. The vacuum valve is drawn as the firmware uses it: closing it sends
+    the odor to the animal.}
+  \label{fig:airflow}
+\end{figure}
+
+% =====================================================================================
+\section{Simulation and testing}
+
+\begin{itemize}[itemsep=0.45em]
+  \item \textbf{The firmware simulates itself.} The task editor allows users to stress-test their task
+    against a variety of potential animal strategies (side-biased, learner, trained, etc.) and determine
+    whether modifications are necessary to make undesirable strategies less profitable
+    (Figure~\ref{fig:stress-test}).
+  \item \textbf{The simulated animal senses what a real animal would:} the trial light, odor, and
+    water. It answers only by breaking IR beams.
+  \item \textbf{Limitations.} Simulated timestamps are ideal, and the Mega's clock will gradually drift
+    as a session progresses. The Mega keeps time with a resonator that drifts by about half a percent,
+    as much as 18 seconds in an hour, so an interval a real box reports can be off by that fraction,
+    and the simulator shows none of it. In a recorded session the drift does not reach the data: every
+    strobe also sends a sync pulse, and the pulse's arrival on the recording's clock, not the board's
+    clock, sets the event's time.
+  \item \textbf{Every change is tested before it ships.} Each push runs about 2,900 tests of the Python
+    engine on Windows and Linux, 576 tests of the window's calculations, and the firmware's own tests,
+    which compile the box library for the computer (Table~\ref{tab:validation}). Tests that need a real
+    board, Intan RHX or the lab's archive skip themselves in that run; the README lists what has
+    therefore not been verified on hardware.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \figslot{figures/stress-test.png}{0.72\linewidth}{5cm}{Stress test, from the task editor}
+  \caption{A stress test of a two-odor task in the task editor. Nine preset animals each run ten
+    simulated one-hour sessions over the same seeds; the last column is each animal's rewards as a share
+    of the trained animal's. Here no animal that ignores the odor earns half of what the trained one
+    does, so the task is not flagged.}
+  \label{fig:stress-test}
+\end{figure}
+
+\end{document}

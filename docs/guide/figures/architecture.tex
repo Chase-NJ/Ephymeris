@@ -1,0 +1,36 @@
+% The processes and what passes between them, after the Mermaid in docs/ARCHITECTURE.md#overview.
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=rule,line width=0.7pt,rounded corners=3pt,fill=white,align=center,
+    minimum width=3.3cm,minimum height=1.25cm,inner sep=4pt},
+  core/.style={box,draw=accent,line width=1.1pt,fill=tint,minimum height=3.85cm},
+  note/.style={font=\sffamily\scriptsize,text=muted,align=center,inner sep=2pt},
+  flow/.style={-{Stealth[length=5pt,width=4pt]},line width=0.7pt,draw=ink},
+  both/.style={{Stealth[length=5pt,width=4pt]}-{Stealth[length=5pt,width=4pt]},line width=0.7pt,draw=ink}]
+
+  \node[box]  (shell)   at (0,0)        {\textbf{Electron shell}\\[1pt]\scriptsize\texttt{electron/}};
+  \node[box]  (webview) at (0,-2.6)     {\textbf{React webview}\\[1pt]\scriptsize\texttt{src/}};
+  \node[core] (sidecar) at (5.75,-1.3)  {\textbf{Python sidecar}\\[1pt]\scriptsize\texttt{sidecar/}\\[5pt]
+                                          \scriptsize\color{accentdark}owns all state};
+  \node[box]  (store)   at (11.5,0)     {\textbf{Database and files}\\[1pt]
+                                          \scriptsize\texttt{ephymeris.db}, session files};
+  \node[box]  (rhx)     at (11.5,-2.6)  {\textbf{Intan RHX}\\[1pt]\scriptsize recordings only};
+  \node[box,double copy shadow={shadow xshift=3pt,shadow yshift=-3pt,draw=rule,fill=white}]
+              (boards)  at (5.75,-5.35) {\textbf{Up to 6 $\times$ Arduino Mega 2560}\\[1pt]
+                                          \scriptsize one per behavior box};
+
+  \draw[flow] (shell.east)   -- node[note,above] {spawns,}   node[note,below] {kills on exit}
+              (shell.east -| sidecar.west);
+  \draw[flow] (shell.south)  -- node[note,right] {serves} (webview.north);
+  \draw[both] (webview.east) -- node[note,above] {WebSocket,} node[note,below] {127.0.0.1}
+              (webview.east -| sidecar.west);
+  \draw[flow] (store.west -| sidecar.east)  -- node[note,above] {every strobe,} node[note,below] {fsync'd}
+              (store.west);
+  \draw[flow] (rhx.west -| sidecar.east)    -- node[note,above] {TCP} node[note,below] {5000 to 5002}
+              (rhx.west);
+  \draw[flow] (sidecar.south) -- node[note,right,pos=0.62] {USB serial, \texttt{arduino-cli}} (boards.north);
+
+  \node[draw=muted,dashed,line width=0.5pt,rounded corners=5pt,inner xsep=9pt,inner ysep=11pt,
+        fit=(shell)(webview)(sidecar)(store)(rhx)] (pc) {};
+  \node[note,anchor=south west,inner sep=1pt] at ([yshift=2pt]pc.north west) {One Windows PC};
+\end{tikzpicture}

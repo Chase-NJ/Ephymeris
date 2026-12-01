@@ -48,6 +48,11 @@ import { AnimalMark, Caption, Footnote, SiteStrip, Sparkline } from "./parts";
  *
  * A rate from fewer trials than the cohort's minimum is printed and daggered,
  * never hidden; a run that could not be scored says why in place of numbers.
+ *
+ * **It fits its page.** The type is set from the page's width and the number
+ * of columns (`.booktabs.fits`, sizes in `em` so the whole table scales as
+ * one), so an eight-odor session reads without a sideways scroll on any page
+ * down to 11px type, and a two-odor one keeps the page's full size.
  */
 export function PerformanceTable({
   label,
@@ -79,7 +84,10 @@ export function PerformanceTable({
         Share of sampled trials rewarded, over R/A: rewarded / administered (sampled).
       </Caption>
       <div className="table-frame">
-        <table className="booktabs text-[14.5px]">
+        <table
+          className="booktabs fits"
+          style={{ "--columns": columns.length + 2 } as React.CSSProperties}
+        >
           <thead>
             {wells && (
               <tr className="groups">
@@ -89,7 +97,7 @@ export function PerformanceTable({
                     key={index}
                     scope="colgroup"
                     colSpan={well.span}
-                    className="text-[12.5px]"
+                    className="text-[0.86em]"
                   >
                     {well.label}
                   </th>
@@ -98,14 +106,14 @@ export function PerformanceTable({
             )}
             <tr>
               <th scope="col">Animal</th>
-              <th scope="col" className="num">
+              <th scope="col" className="num wraps">
                 All trials
               </th>
               {columns.map((column) => (
                 <th key={column.metricId} scope="col" className="num wraps" title={column.label}>
                   {conditionName(column.label)}
                   {column.triggerCode !== null && (
-                    <div className="text-[12px] font-normal text-ink-soft">{column.triggerCode}</div>
+                    <div className="text-[0.83em] font-normal text-ink-soft">{column.triggerCode}</div>
                   )}
                 </th>
               ))}
@@ -122,7 +130,7 @@ export function PerformanceTable({
                       name={names.get(run.animalId) ?? run.animalId}
                       color={colors.get(run.animalId)}
                     />
-                    <div className="pl-[15px] text-[12.5px] leading-tight text-ink-soft">
+                    <div className="pl-[15px] text-[0.86em] leading-tight text-ink-soft">
                       {run.boxNumber !== null && `Box ${run.boxNumber} · `}
                       {programOf(run)} · {shortClock(formatClock(run.startedAt))}–
                       <span title={end.title}>
@@ -132,7 +140,7 @@ export function PerformanceTable({
                     </div>
                   </td>
                   {reason ? (
-                    <td colSpan={columns.length + 1} className="text-[13.5px] text-ink-soft italic">
+                    <td colSpan={columns.length + 1} className="text-[0.93em] text-ink-soft italic">
                       Not scored: {reason}.
                     </td>
                   ) : (
@@ -196,7 +204,7 @@ function RateCell({
     <td className="num whitespace-nowrap" data-selectable>
       <span className={strong ? "font-bold" : ""}>{Math.round(outcomes.pRewarded * 100)}%</span>
       {isThin(outcomes, minCounted) && <sup>†</sup>}
-      <div className="text-[12.5px] leading-tight text-ink-soft">{rewardedOfSampled(outcomes)}</div>
+      <div className="text-[0.86em] leading-tight text-ink-soft">{rewardedOfSampled(outcomes)}</div>
     </td>
   );
 }

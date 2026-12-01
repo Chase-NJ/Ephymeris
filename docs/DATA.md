@@ -818,7 +818,7 @@ A rescan skips a file (`_carry_over`) when its adopted row names **the same path
 
 ### Pooling across tasks
 
-No task filter: outcome tallies mean the same on every task, so trends pool every run and **disclose** the task in the task strip. Accuracy draws response and rewarded accuracy pooled by **summed trials**. The session summary lists every animal that ran; an unscorable run shows its reason, never zeroes. Its table (and the Log's Performance table and PDF) is the paper log sheet: per animal, all odors then each condition as rewarded share over R/A (`rewarded`/`administered`), conditions grouped by the well their metric's `answerSide` pays (right, then left, then the rest; `session.ts` `conditionColumns`, `wellGroups`).
+No task filter: outcome tallies mean the same on every task, so trends pool every run and **disclose** the task in the task strip. Accuracy draws response and rewarded accuracy pooled by **summed trials**. The session summary lists every animal that ran; an unscorable run shows its reason, never zeroes. Its table (and the Log's Performance table and PDF) is the paper log sheet: per animal, all odors then each condition as rewarded share over R/A (`rewarded`/`administered`), conditions grouped by the well their metric's `answerSide` pays (right, then left, then the rest; `session.ts` `conditionColumns`, `wellGroups`). Narrower than ten conditions need, the table's type shrinks to the panel (11px down to 9.5px, `tableFit`) before it scrolls; an eight-odor session fits from a window of about 860px.
 
 > [!CAUTION]
 > **The effort total is the trial light (`presented`)**, not odor onset, so an ignored session reads hollow, not short.

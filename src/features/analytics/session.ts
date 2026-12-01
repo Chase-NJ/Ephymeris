@@ -342,6 +342,13 @@ export { programOf } from "./view";
  * wide ones. Ten conditions fit the Log's readout (about 770px) and Analytics'
  * session panel without a horizontal scroll (`TABLE_FITS_CONDITIONS`); fewer
  * get roomier columns, never wider than reads well.
+ *
+ * **Narrower than that, the table shrinks rather than scrolls.** The minimum
+ * widths are set at the table's full type size (`TABLE_TYPE.base`) and held as
+ * multiples of `--cell`, the table's own type size, which `tableFit` takes
+ * from the width the table is given — down to `TABLE_TYPE.floor`, where the
+ * wrapper scrolls after all. Every row is its own grid, so the multiples, not
+ * `em`, are what keep their columns aligned whatever text size a row sets.
  */
 export const TABLE_COLUMNS = {
   animal: { min: 136, max: "1fr" },
@@ -350,22 +357,55 @@ export const TABLE_COLUMNS = {
   gap: 6,
 } as const;
 
+/** The table's type size in px: as designed, and the smallest it shrinks to. */
+export const TABLE_TYPE = { base: 11, floor: 9.5 } as const;
+
 /** The design target the widths are chosen for — pinned by a test. */
 export const TABLE_FITS_CONDITIONS = 10;
+
+function cells(px: number): string {
+  return `calc(var(--cell)*${+(px / TABLE_TYPE.base).toFixed(4)})`;
+}
 
 export function tableTemplate(conditionCount: number): string {
   const { animal, pooled, condition } = TABLE_COLUMNS;
   return [
-    `minmax(${animal.min}px,${animal.max})`,
-    `minmax(${pooled.min}px,${pooled.max}px)`,
-    ...Array.from({ length: conditionCount }, () => `minmax(${condition.min}px,${condition.max}px)`),
+    `minmax(${cells(animal.min)},${animal.max})`,
+    `minmax(${cells(pooled.min)},${pooled.max}px)`,
+    ...Array.from({ length: conditionCount }, () => `minmax(${cells(condition.min)},${condition.max}px)`),
   ].join(" ");
 }
 
-/** The narrowest the table can be before its wrapper has to scroll. */
+/** The narrowest the table can be at its full type size; narrower, it shrinks. */
 export function tableMinWidth(conditionCount: number): number {
   const { animal, pooled, condition, gap } = TABLE_COLUMNS;
   return animal.min + pooled.min + conditionCount * condition.min + (conditionCount + 1) * gap;
+}
+
+/**
+ * How the table fits its wrapper (a `container-type: inline-size` box): the
+ * columns' minimum widths in units of the type size (`cells`) plus the fixed
+ * gaps (`gapsPx`), and the style that sets `--cell` to the size those fill
+ * `100cqi` at, between `TABLE_TYPE.floor` and `TABLE_TYPE.base`.
+ */
+export function tableFit(conditionCount: number): {
+  cells: number;
+  gapsPx: number;
+  style: Record<string, string>;
+} {
+  const { animal, pooled, condition, gap } = TABLE_COLUMNS;
+  const fitCells = +((animal.min + pooled.min + conditionCount * condition.min) / TABLE_TYPE.base).toFixed(4);
+  const gapsPx = (conditionCount + 1) * gap;
+  const cell = `clamp(${TABLE_TYPE.floor}px, calc((100cqi - ${gapsPx}px) / ${fitCells}), ${TABLE_TYPE.base}px)`;
+  return {
+    cells: fitCells,
+    gapsPx,
+    style: {
+      "--cell": cell,
+      fontSize: "var(--cell)",
+      minWidth: `calc(var(--cell) * ${fitCells} + ${gapsPx}px)`,
+    },
+  };
 }
 
 /** `09:00:00` → `09:00`, for the compact clock under an animal's name. */

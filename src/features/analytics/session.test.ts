@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   TABLE_FITS_CONDITIONS,
+  TABLE_TYPE,
   conditionColumns,
   rewardedOfSampled,
   shortClock,
+  tableFit,
   tableMinWidth,
   tableTemplate,
   unscoredReason,
@@ -16,9 +18,23 @@ import type { AnswerSide, ProfileGroup, RunSummary, TrialOutcomes } from "./type
  *  homes the table has (`max-w-6xl` less the rail, its gap and padding). */
 const LOG_READOUT_PX = 770;
 
+/** Analytics' session panel, measured, in a 900px window. */
+const ANALYTICS_AT_900_PX = 592;
+
 describe("session table layout", () => {
   it("fits ten conditions in the Log without scrolling", () => {
     expect(tableMinWidth(TABLE_FITS_CONDITIONS)).toBeLessThanOrEqual(LOG_READOUT_PX);
+  });
+
+  it("shrinks its type from the width it needs at full size", () => {
+    const fit = tableFit(8);
+    expect(fit.cells * TABLE_TYPE.base + fit.gapsPx).toBeCloseTo(tableMinWidth(8), 1);
+    expect(fit.style["--cell"]).toContain(`${TABLE_TYPE.floor}px`);
+  });
+
+  it("fits an eight-odor session in Analytics at a 900px window", () => {
+    const fit = tableFit(8);
+    expect(fit.cells * TABLE_TYPE.floor + fit.gapsPx).toBeLessThanOrEqual(ANALYTICS_AT_900_PX);
   });
 
   it("has one column per condition after the animal and pooled ones", () => {

@@ -20,6 +20,13 @@ on:
         description: "Overrides package.json's version; empty builds the version as committed"
         type: string
         default: ""
+    # The Windows build alone, which is what a release needs. The call's own result also
+    # counts the Mac job, which GitHub cancels when no macOS runner picks it up, and a
+    # cancelled job is not covered by its continue-on-error.
+    outputs:
+      windows:
+        description: "'success' once the Windows installer is uploaded as the `installer` artifact"
+        value: ${{ jobs.build.outputs.windows }}
 
 # Narrower than the callers' contents: write, which a called workflow would
 # otherwise inherit: this job needs only a checkout.
@@ -29,6 +36,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      windows: ${{ steps.upload.outcome }}
     steps:
       - uses: actions/checkout@v5
 
@@ -86,15 +95,17 @@ jobs:
           mkdir out
           cp release/*-setup.exe release/*-setup.exe.blockmap release/latest.yml out/
 
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           name: installer
           path: out/*
           if-no-files-found: error
           retention-days: 7
 
-  # The lab runs on the Windows installer, so a failed Mac build never holds a release
-  # back: the release then simply carries no .dmg.
+  # The lab runs on the Windows installer, so a Mac build that fails, or never gets a
+  # runner, never holds a release back: the release then simply carries no .dmg. The
+  # callers wait on the `windows` output above, not on this job.
   mac:
     runs-on: macos-15 # Apple silicon; everything bundled is the runner's own architecture
     continue-on-error: true

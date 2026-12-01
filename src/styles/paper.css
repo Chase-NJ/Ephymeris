@@ -190,6 +190,31 @@
   .booktabs .num {
     text-align: right;
   }
+  /* A table that fits its page: the type is the page's text width (100cqi of
+     `.page-scroll`, inside its margins) shared among `--columns` columns of
+     about four ems each, a tenth to spare, kept between 11px and the page's
+     14.5px; padding narrows so the columns hold figures, not air. */
+  .booktabs.fits {
+    font-size: clamp(11px, calc(23cqi / var(--columns)), 14.5px);
+  }
+  .booktabs.fits th:not(:first-child),
+  .booktabs.fits td:not(:first-child) {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  /* A long column name wraps at its spaces and hyphens, never mid-word. */
+  .booktabs thead th.wraps {
+    white-space: normal;
+  }
+  /* `\cmidrule`: a header row grouping the columns under it, ruled only under a group. */
+  .booktabs thead tr.groups th {
+    border-bottom-width: 0.5px;
+    padding-bottom: 2px;
+    text-align: center;
+  }
+  .booktabs thead tr.groups th:empty {
+    border-bottom: none;
+  }
   /* `\midrule` with a label: the part of a table that is a different group. */
   .booktabs .midrule td {
     border-top: 0.75px solid var(--color-ink);

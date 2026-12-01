@@ -7,11 +7,13 @@ import {
   conditionName,
   formatClock,
   programOf,
+  rewardedOfSampled,
   runEnd,
   shortClock,
-  tableMinWidth,
+  tableFit,
   tableTemplate,
   unscoredReason,
+  wellGroups,
   type ConditionColumn,
 } from "../session";
 import type { ProfileSource, RunSummary, TrialOutcomes } from "../types";
@@ -22,14 +24,18 @@ import { springSnappy } from "@/lib/motion";
  * The session at a glance, one row per animal (`DATA.md#pooling-across-tasks`)
  * — the comparison the cards cannot give without reading six of them.
  *
- * **One narrow column per condition.** Each cell stacks the two numbers that
+ * **One narrow column per condition.** Each cell stacks the numbers that
  * belong together: the share of sampled trials that paid out, as a chip, over
- * how many trials were sampled. They used to be a pair of side-by-side columns,
+ * the lab log sheet's R/A — rewarded over sampled — so the sheet is copied off
+ * the screen without arithmetic. Conditions are grouped by the well they pay
+ * at, under a header row naming it, each with its onset code, as on the sheet.
+ * They used to be a pair of side-by-side columns,
  * which made every condition cost two columns — a four-odor task already
  * scrolled sideways. The animal's start, end and program fold into its own
  * cell for the same reason, so the table grows by one column per condition and
- * fits ten of them before its wrapper scrolls (`features/analytics/session.ts`
- * `tableTemplate`, pinned by a test). The pooled "all" column leads, set apart,
+ * fits ten of them at full size; narrower, its type shrinks to the width it is
+ * given before its wrapper scrolls (`features/analytics/session.ts`
+ * `tableFit`, pinned by a test). The pooled "all" column leads, set apart,
  * because it is the figure a row is scanned for.
  *
  * The conditions are the union of what the session's runs declare — derived
@@ -71,10 +77,10 @@ export function SessionTable({
   const template = tableTemplate(columns.length);
 
   return (
-    // Scrolls only past the design target — ten conditions on the narrower of
-    // the table's two homes — never for an ordinary task.
-    <div className="scrollbar-none overflow-x-auto">
-      <div style={{ minWidth: tableMinWidth(columns.length) }}>
+    // Its type shrinks to the width it is given (`tableFit`); it scrolls only
+    // once that would drop below a readable size.
+    <div className="scrollbar-none overflow-x-auto [container-type:inline-size]">
+      <div style={tableFit(columns.length).style as React.CSSProperties}>
         <Header columns={columns} template={template} />
         {runs.map((run, index) => (
           <TableRow
@@ -99,34 +105,63 @@ export function SessionTable({
 export function TableKey() {
   return (
     <p className="mt-2 font-mono text-[9px] text-static/70">
-      chip = rewarded: the reward was delivered and the animal held · number under it = trials
-      sampled to completion · outlined = under the cohort&rsquo;s minimum, read loosely
+      chip = rewarded: the reward was delivered and the animal held · R/A under it = trials
+      rewarded / trials sampled to completion · outlined = under the cohort&rsquo;s minimum, read
+      loosely
     </p>
   );
 }
 
 function Header({ columns, template }: { columns: ConditionColumn[]; template: string }) {
+  const wells = wellGroups(columns);
+  return (
+    <>
+      {wells && (
+        <div
+          className="grid border-b border-halo/50 pb-0.5 font-mono text-static/70"
+          style={{ gridTemplateColumns: template, columnGap: TABLE_COLUMNS.gap }}
+        >
+          <span style={{ gridColumn: "span 2" }} />
+          {wells.map((well, index) => (
+            <span
+              key={index}
+              className={`truncate text-center text-[0.91em] ${index > 0 ? "border-l border-halo/70" : ""}`}
+              style={{ gridColumn: `span ${well.span}` }}
+            >
+              {well.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <ConditionHeader columns={columns} template={template} />
+    </>
+  );
+}
+
+function ConditionHeader({ columns, template }: { columns: ConditionColumn[]; template: string }) {
   return (
     <div
-      className="grid items-end border-b border-halo pb-1 font-mono text-[10px] leading-tight text-static/70"
+      className="grid items-end border-b border-halo pb-1 font-mono leading-tight text-static/70"
       style={{ gridTemplateColumns: template, columnGap: TABLE_COLUMNS.gap }}
     >
-      <span className="text-static">animal</span>
+      <span className="text-[0.91em] text-static">animal</span>
       <span
-        className="border-l border-halo/70 pl-1 text-right text-starlight"
+        className="border-l border-halo/70 pl-1 text-right text-[0.91em] text-starlight"
         title="Every condition pooled — this animal's whole run"
       >
         all
       </span>
       {columns.map((column) => (
-        <span
-          key={column.metricId}
-          // Two lines, then clipped: the operator's own name for the condition,
-          // wrapping rather than truncating, with the full label on hover.
-          className="line-clamp-2 text-right break-words"
-          title={column.label}
-        >
-          {conditionName(column.label)}
+        <span key={column.metricId} className="text-right text-[0.86em]" title={column.label}>
+          {/* Up to three lines: the operator's own name for the condition,
+              wrapping rather than truncating, so a shrunken column still shows
+              all of it; the full label on hover. */}
+          <span className="line-clamp-3 break-words">{conditionName(column.label)}</span>
+          {column.triggerCode !== null && (
+            <span className="block text-[0.95em] text-static/50 tabular-nums">
+              {column.triggerCode}
+            </span>
+          )}
         </span>
       ))}
     </div>
@@ -236,10 +271,10 @@ function Identity({
         style={{ background: color, opacity: lit ? 1 : 0.85 }}
       />
       <span className="min-w-0">
-        <span className={`block truncate text-[11px] ${lit ? "text-starlight" : "text-static"}`}>
+        <span className={`block truncate ${lit ? "text-starlight" : "text-static"}`}>
           {name}
         </span>
-        <span className="flex min-w-0 items-center gap-1 font-mono text-[9px] tabular-nums text-static/70">
+        <span className="flex min-w-0 items-center gap-1 font-mono text-[0.82em] tabular-nums text-static/70">
           <span
             className="shrink-0"
             title={`started ${formatClock(run.startedAt)} · ${end.title} ${end.derived ? "~" : ""}${end.text}`}
@@ -257,8 +292,8 @@ function Identity({
 
 /**
  * One condition's numbers: the rewarded share as a chip on the diverging
- * ramp (`DATA.md#colour-palette`), and under it how many trials were sampled
- * — the denominator, kept beside the rate it qualifies. Below `minCounted`
+ * ramp (`DATA.md#colour-palette`), and under it R/A, rewarded over sampled —
+ * the counts kept beside the rate they make. Below `minCounted`
  * sampled trials the chip drops to an outline: flagged, never suppressed
  * (`ANALYTICS.md#uncertainty`). A condition this run's task doesn't declare is a
  * dash, never a zero.
@@ -277,7 +312,7 @@ function Cell({
   if (outcomes === null) {
     return (
       <span
-        className="text-right font-mono text-[11px] text-static/50"
+        className="text-right font-mono text-static/50"
         title={`this run's task declares no ${what} trials`}
       >
         —
@@ -298,10 +333,10 @@ function Cell({
   return (
     <span className="flex flex-col items-end gap-0.5" title={title}>
       {bin === null || p === null ? (
-        <span className="font-mono text-[11px] text-static/50">—</span>
+        <span className="font-mono text-static/50">—</span>
       ) : (
         <span
-          className="rounded-sm px-1 py-px font-mono text-[11px] whitespace-nowrap tabular-nums"
+          className="rounded-sm px-1 py-px font-mono whitespace-nowrap tabular-nums"
           style={
             thin
               ? {
@@ -318,11 +353,11 @@ function Cell({
         </span>
       )}
       <span
-        className={`font-mono text-[9px] tabular-nums ${
+        className={`font-mono text-[0.82em] tabular-nums ${
           emphasis ? "text-starlight/80" : "text-static/70"
         }`}
       >
-        {sampled}
+        {rewardedOfSampled(outcomes)}
       </span>
     </span>
   );
@@ -342,7 +377,7 @@ function Program({ run, reason }: { run: RunSummary; reason: string | null }) {
   const mark = PROVENANCE[run.profileSource];
   return (
     <span
-      className="flex min-w-0 items-center gap-1 font-mono text-[9px] text-static/70"
+      className="flex min-w-0 items-center gap-1 font-mono text-static/70"
       title={
         reason
           ? `${run.sketchPath || programOf(run)}\nnot scored — ${reason}`

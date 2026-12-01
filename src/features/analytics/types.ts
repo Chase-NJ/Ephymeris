@@ -18,6 +18,7 @@ export type {
   ProfileSource,
   RunSummary,
   ProfileMetricInfo,
+  AnswerSide,
   ProfileGroup,
   AnalyticsWarning,
   AnalyticsCounts,

@@ -9,9 +9,11 @@ import {
   conditionColumns,
   conditionFor,
   conditionName,
+  rewardedOfSampled,
   runEnd,
   sessionFalseStartsOf,
   sessionRunsOf,
+  wellGroups,
 } from "@/features/analytics/session";
 import type { AnalyticsSummary, SessionListItem, TrialOutcomes } from "@/features/analytics/types";
 import { boxText, changeParts, unknownParams, unknownParamsNote } from "./changes";
@@ -49,15 +51,18 @@ export interface DocNote {
 }
 
 export interface DocCell {
-  sampled: string;
+  /** R/A: rewarded over administered (sampled to completion). */
+  counts: string;
   rate: string;
   /** Under the cohort's minimum — printed, and marked as thin. */
   thin: boolean;
 }
 
 export interface DocPerformance {
-  /** Condition names after the pooled "all trials" group. */
-  conditions: string[];
+  /** The conditions after the pooled "all trials" group, each with its onset code. */
+  conditions: Array<{ name: string; code: string | null }>;
+  /** The header row naming each well over its conditions; null when none is known. */
+  wells: Array<{ label: string; span: number }> | null;
   rows: Array<{ animal: string; start: string; end: string; cells: DocCell[]; note: string | null }>;
 }
 
@@ -222,10 +227,10 @@ function noteRows(notes: readonly SessionNote[], names: Map<string, string>): Do
 }
 
 function cell(outcomes: TrialOutcomes | null, minCounted: number): DocCell {
-  if (!outcomes) return { sampled: "—", rate: "—", thin: false };
+  if (!outcomes) return { counts: "—", rate: "—", thin: false };
   const p = outcomes.pRewarded;
   return {
-    sampled: String(outcomes.administered),
+    counts: rewardedOfSampled(outcomes),
     rate: p === null ? "—" : `${Math.round(p * 100)}%`,
     // A thin rate is flagged; no rate at all has nothing to flag.
     thin: p !== null && outcomes.administered < minCounted,
@@ -247,7 +252,11 @@ export function performanceOf(
   const min = summary.minCountedTrials;
   const animalNames = new Map(summary.animals.map((a) => [a.id, a.name]));
   return {
-    conditions: columns.map((c) => conditionName(c.label)),
+    conditions: columns.map((c) => ({
+      name: conditionName(c.label),
+      code: c.triggerCode === null ? null : String(c.triggerCode),
+    })),
+    wells: wellGroups(columns)?.map(({ label, span }) => ({ label, span })) ?? null,
     rows: runs.map((run) => ({
       animal: names.get(run.animalId) ?? animalNames.get(run.animalId) ?? run.animalId,
       start: wallClock(run.startedAt),

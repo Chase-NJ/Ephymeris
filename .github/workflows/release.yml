@@ -33,8 +33,11 @@ jobs:
     uses: ./.github/workflows/installer.yml
     secrets: inherit
 
+  # On the Windows installer alone, as in ship-main.yml: a Mac job that fails or never
+  # gets a runner leaves the draft without a .dmg, never without a draft.
   draft:
     needs: installer
+    if: ${{ !cancelled() && needs.installer.outputs.windows == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       # `installer`, and `installer-mac` when the Mac build made one.

@@ -60,8 +60,11 @@ jobs:
 
   # Published, not drafted: running this workflow was the decision to ship. A tag pushed by
   # the workflow's own token starts no other workflow, so release.yml does not also run.
+  # On the Windows installer alone (installer.yml's `windows` output): a Mac job that
+  # fails or never gets a runner leaves `installer` unsuccessful but ships no worse.
   release:
     needs: [version, installer]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.installer.outputs.windows == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       # `installer`, and `installer-mac` when the Mac build made one.
@@ -84,8 +87,11 @@ jobs:
             --generate-notes \
             installer/*
 
+  # Its own condition too: a job's default success() looks at every job upstream, so an
+  # unsuccessful `installer` would skip this even after `release` succeeded.
   feed:
     needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     uses: ./.github/workflows/publish-update.yml
     with:
       tag: v${{ needs.version.outputs.version }}

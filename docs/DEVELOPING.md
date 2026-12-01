@@ -108,7 +108,7 @@ sketches get ([TASKS.md](TASKS.md#compiling-and-the-host-tests)).
 | `check.yml` | every push to `main` and every PR | `npm run check`, the sidecar suite on Windows and Linux, firmware host tests and compiles |
 | `release.yml` | a pushed `v*` tag | builds the installer and attaches it to a **draft** pre-release |
 | `ship-main.yml` | by hand | builds `main` as `<package.json version>.<commit count>` and publishes it |
-| `installer.yml` | called by the two above | the one copy of the build steps: the Windows installer, and the Apple silicon `.dmg` on a macOS runner (a failed Mac build never blocks a release) |
+| `installer.yml` | called by the two above | the one copy of the build steps: the Windows installer, and the Apple silicon `.dmg` on a macOS runner (a Mac build that fails or never gets a runner never blocks a release: the release jobs wait on the Windows build's `windows` output) |
 | `publish-update.yml` | publishing a release | points the update feed (`updates` branch) at it ([ARCHITECTURE.md](ARCHITECTURE.md#updates)) |
 
 Tests that need hardware, `arduino-cli`, RHX or the lab's probe maps skip themselves in CI.

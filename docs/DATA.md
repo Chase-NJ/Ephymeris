@@ -262,10 +262,20 @@ Limits: "newer" trusts the two machines' clocks; a reopened flag has no time of 
 
 ### Exporting a log
 
-**Session PDF** and **Logbook PDF** are rendered by `@react-pdf/renderer` (`features/logbook/pdf/`) from strings built in `features/logbook/document.ts` ([ARCHITECTURE.md](ARCHITECTURE.md#printed-documents)).
+**Session PDF** and **Logbook PDF** are rendered by `@react-pdf/renderer` (`features/logbook/pdf/`) from strings built in `features/logbook/document.ts` ([ARCHITECTURE.md](ARCHITECTURE.md#printed-documents)). Each opens with [the log sheet](#the-log-sheet).
 
 > [!CAUTION]
 > Keep ligatures off (`fontFeatureSettings`; subset fonts throw), unsupported characters mapped (`printable`), fonts as inlined `.woff`, title heights pinned, and the page footer **pinned from the top** (pinned by `bottom` it grows per page until a long export fails; `features/logbook/pdf.test.ts` renders forty sessions).
+
+### The log sheet
+
+The lab's black-and-white paper log sheet, filled in (`buildSheets`, drawn by `features/logbook/pdf/sheet.tsx`). One US Letter page holds up to five **blocks**, one per session, oldest first by `ordinal`; a block has a **row per rat**.
+
+- **Paging is fixed per cohort.** The rats are every animal that ran in any of the cohort's sessions (the roster before any ran), so every page has the same rows, and a session always lands on the same page and block. `SHEET.sessions(rats)` drops blocks from a page before a row gets smaller than one that writes in (5 blocks up to 6 rats, 4 at 8, 2 at 12). **Session PDF** prints only the page its session falls on, with later blocks blank.
+- **Odors, codes and wells** come from `conditionColumns` over the page's runs, as in [Analytics views](#analytics-views): a page that mixes tasks prints the union, and a task that cannot name its wells prints no well row. Within a well, a prefix its odors share up to `-`, `_` or `:` is dropped (`sheetOdorNames`).
+- **A row** is R, A and % over all odors, then R and A per odor. A rat's counted runs in one session are **summed** and noted `2 runs pooled`; a false start is never counted, only noted. **†** and a box mark an A under `minCountedTrials`.
+- **Notes**: an animal's notes go in its row; session and box notes go on the ruled lines at the foot, as many as fit, the last saying how many more are in the full log.
+- **Weight row**: the latest day on the page with any weigh-in, and each rat's grams that day. A field the app does not know (a weight never entered, boxes of a recovered run) is left as a ruled blank to write in.
 
 ## Per-animal files
 

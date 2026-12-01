@@ -13,11 +13,19 @@ import {
   runEnd,
   sessionFalseStartsOf,
   sessionRunsOf,
+  unscoredReason,
   wellGroups,
+  type ConditionColumn,
 } from "@/features/analytics/session";
-import type { AnalyticsSummary, SessionListItem, TrialOutcomes } from "@/features/analytics/types";
+import type {
+  AnalyticsSummary,
+  AnswerSide,
+  RunSummary,
+  SessionListItem,
+  TrialOutcomes,
+} from "@/features/analytics/types";
 import { boxText, changeParts, unknownParams, unknownParamsNote } from "./changes";
-import { elapsedSeconds, formatDuration, formatOffset, longDate, wallClock } from "./clock";
+import { elapsedSeconds, formatDuration, formatOffset, longDate, shortTime, wallClock } from "./clock";
 import { formatDelta, formatGrams, formatShare, readWeight } from "./health";
 import { oldestFirst } from "./pages";
 import { GRADE_LABEL, sessionVerdicts } from "./signal";
@@ -152,6 +160,8 @@ export interface DocCohort {
   sessions: DocSession[];
   noteCount: number;
   openFlags: Array<{ body: string; tag: string; scope: string; from: string }>;
+  /** The filled-in log sheet the logbook opens with (`buildSheets`). */
+  sheets: SheetPage[];
 }
 
 /**
@@ -371,5 +381,318 @@ export function buildCohort(
         from: origin ? `${origin.prefixName}_${origin.sessionNumber} · ${origin.date}` : "an earlier session",
       };
     }),
+    sheets: buildSheets(cohortName, entry, summary, names),
   });
+}
+
+/**
+ * The lab's paper log sheet, filled in (`DATA.md#the-log-sheet`): the binder
+ * page a printed log opens with, laid out like the hand-filled black-and-white
+ * sheet so the two file side by side. A cohort's sessions fill it in order,
+ * a block per session and a row per rat, so a session always lands on the same
+ * page and the same block however often it is printed.
+ *
+ * Every odor, code and well comes from the runs (`conditionColumns`), never
+ * from the template: a two-odor session prints two columns, a task that
+ * cannot name its wells prints no well row.
+ */
+export interface SheetCount {
+  rewarded: string;
+  administered: string;
+  /** Administered under the cohort's minimum: printed with a dagger, boxed. */
+  thin: boolean;
+}
+
+export interface SheetTotal extends SheetCount {
+  /** R/A over every odor, a whole percentage. */
+  percent: string;
+}
+
+export interface SheetRow {
+  /** Null when the rat has no scored run in the session: the row is left to write in. */
+  total: SheetTotal | null;
+  /** One per `SheetPage.odors`; null where the rat's task has no such odor. */
+  odors: Array<SheetCount | null>;
+  note: string;
+}
+
+export interface SheetBlock {
+  sessionId: string;
+  number: string;
+  date: string;
+  start: string;
+  end: string;
+  boxes: string;
+  note: string;
+  /** One per `SheetPage.rats`, in that order. */
+  rows: SheetRow[];
+}
+
+export interface SheetPage {
+  /** This page's place in the cohort's sheets, from 1. */
+  page: number;
+  pages: number;
+  title: string;
+  cohort: string;
+  sessions: string;
+  odors: Array<{ name: string; code: string }>;
+  wells: Array<{ label: string; span: number; side: AnswerSide | null }> | null;
+  rats: string[];
+  /** The weigh-in day the weight row reads, or "" when none of the page's days has one. */
+  weighedOn: string;
+  /** Grams per rat on `weighedOn`, "" where the rat was not weighed. */
+  weights: string[];
+  /** `SHEET.sessions(rats)` long: a block per session, null for a block still to come. */
+  blocks: Array<SheetBlock | null>;
+  /** Session and box notes, one per ruled line, the last saying what did not fit. */
+  notes: string[];
+  minCounted: number | null;
+}
+
+/**
+ * The sheet's fixed proportions, as the template draws them. The table is
+ * `TABLE_ROWS` rows of the smallest row that still writes in comfortably;
+ * blocks are dropped from a page before its rows get smaller than that.
+ */
+export const SHEET = {
+  maxSessions: 5,
+  noteRows: 3,
+  headerRows: 3,
+  tableRows: 42,
+  sessions(rats: number): number {
+    const fit = Math.floor((this.tableRows - this.headerRows - this.noteRows) / (rats + 1));
+    return Math.max(1, Math.min(this.maxSessions, fit));
+  },
+} as const;
+
+/**
+ * Odor names short enough for the sheet's narrow columns. Within one well, the
+ * prefix its odors share up to a `-`, `_` or `:` (`GR-` of `GR-Sandalwood`,
+ * `GR-Pine`) only repeats the well's head, so it is dropped. Names without
+ * such a prefix keep their name (a two-odor task's `Odor 1` on the same page),
+ * and a space is not a separator: `Odor 1`, `Odor 2` would be left as bare
+ * numbers that read as codes. Display only; the session pages print in full.
+ */
+export function sheetOdorNames(columns: ConditionColumn[]): string[] {
+  const names = columns.map((c) => conditionName(c.label));
+  const out = [...names];
+  let start = 0;
+  while (start < columns.length) {
+    let end = start;
+    while (end + 1 < columns.length && columns[end + 1]!.side === columns[start]!.side) end++;
+    const prefixed = names
+      .map((name, i) => ({ name, i }))
+      .slice(start, end + 1)
+      .filter(({ name }) => /[-_:]/.test(name));
+    if (prefixed.length > 1 && columns[start]!.side !== null) {
+      let shared = prefixed[0]!.name;
+      for (const { name } of prefixed) while (!name.startsWith(shared)) shared = shared.slice(0, -1);
+      const cut = Math.max(...["-", "_", ":"].map((sep) => shared.lastIndexOf(sep))) + 1;
+      if (cut > 0 && prefixed.every(({ name }) => name.length > cut)) {
+        for (const { name, i } of prefixed) out[i] = name.slice(cut);
+      }
+    }
+    start = end + 1;
+  }
+  return out;
+}
+
+/** `1–4, 6`: the boxes a session ran on, as ranges. */
+export function boxRanges(boxes: readonly number[]): string {
+  const sorted = [...new Set(boxes)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+    parts.push(j > i ? `${sorted[i]}–${sorted[j]}` : String(sorted[i]));
+    i = j;
+  }
+  return parts.join(", ");
+}
+
+/** R and A summed over the runs that have them; null when none was scored. */
+function pooled(outcomes: Array<TrialOutcomes | null | undefined>): { r: number; a: number } | null {
+  const scored = outcomes.filter((o): o is TrialOutcomes => !!o);
+  if (scored.length === 0) return null;
+  return {
+    r: scored.reduce((n, o) => n + o.rewarded, 0),
+    a: scored.reduce((n, o) => n + o.administered, 0),
+  };
+}
+
+function sheetCount(tally: { r: number; a: number }, min: number): SheetCount {
+  return {
+    rewarded: String(tally.r),
+    administered: String(tally.a),
+    thin: tally.a > 0 && tally.a < min,
+  };
+}
+
+function sheetRow(
+  counted: RunSummary[],
+  setAside: RunSummary[],
+  columns: ConditionColumn[],
+  min: number,
+  animalNotes: string[],
+): SheetRow {
+  const total = pooled(counted.map((run) => run.outcomes));
+  const notes = [
+    counted.length > 1 ? `${counted.length} runs pooled` : null,
+    ...counted.map((run) => (run.status === "ok" ? null : `not scored: ${unscoredReason(run)}`)),
+    setAside.length > 0
+      ? `${setAside.length === 1 ? "false start" : `${setAside.length} false starts`} set aside`
+      : null,
+    ...animalNotes,
+  ].filter((n): n is string => !!n);
+  return {
+    total: total && {
+      ...sheetCount(total, min),
+      percent: total.a > 0 ? `${Math.round((total.r / total.a) * 100)}` : "—",
+    },
+    odors: columns.map((column) => {
+      const tally = pooled(counted.map((run) => conditionFor(run, column)?.outcomes));
+      return tally && sheetCount(tally, min);
+    }),
+    note: notes.join("; "),
+  };
+}
+
+function sheetBlock(
+  session: SessionListItem,
+  entry: LogbookEntry,
+  summary: AnalyticsSummary | null,
+  rats: Array<{ id: string; name: string }>,
+  columns: ConditionColumn[],
+): SheetBlock {
+  const counted = summary ? sessionRunsOf(summary, session.id) : [];
+  const setAside = summary ? sessionFalseStartsOf(summary, session.id) : [];
+  const min = summary?.minCountedTrials ?? 0;
+  const open = session.clockEndedAt === null;
+  const approx = session.id.startsWith("adopted:") && !open ? "~" : "";
+  const log = entry.logs.get(session.id) ?? null;
+  const notes = entry.notesBySession.get(session.id) ?? [];
+  return {
+    sessionId: session.id,
+    number: session.sessionNumber,
+    date: session.date,
+    start: shortTime(session.clockStartedAt),
+    end: open ? (session.status === "running" ? "running" : "") : approx + shortTime(session.clockEndedAt),
+    boxes: boxRanges(
+      [...counted, ...setAside].flatMap((run) => (run.boxNumber === null ? [] : [run.boxNumber])),
+    ),
+    note: [log?.operator, log?.summary].filter(Boolean).join(" · "),
+    rows: rats.map((rat) =>
+      sheetRow(
+        counted.filter((run) => run.animalId === rat.id),
+        setAside.filter((run) => run.animalId === rat.id),
+        columns,
+        min,
+        notes
+          .filter((note) => note.scope.kind === "animal" && note.scope.animalId === rat.id)
+          .map((note) => note.body),
+      ),
+    ),
+  };
+}
+
+/** The rats a sheet has rows for: every animal that ran in the cohort's
+ *  sessions, or the roster before any has. */
+function sheetRats(
+  entry: LogbookEntry,
+  summary: AnalyticsSummary | null,
+  names: Map<string, string>,
+): Array<{ id: string; name: string }> {
+  const ids = new Set(entry.sessions.map((s) => s.id));
+  const ran = summary
+    ? [...summary.runs, ...summary.falseStarts].filter((run) => ids.has(run.sessionId)).map((run) => run.animalId)
+    : [];
+  const animalNames = new Map(summary?.animals.map((a) => [a.id, a.name]) ?? []);
+  const chosen = ran.length > 0 ? [...new Set(ran)] : [...names.keys()];
+  return chosen
+    .map((id) => ({ id, name: names.get(id) ?? animalNames.get(id) ?? id }))
+    .sort((a, b) => collator.compare(a.name, b.name));
+}
+
+function sheetWeights(
+  entry: LogbookEntry,
+  rats: Array<{ id: string }>,
+  days: string[],
+): { weighedOn: string; weights: string[] } {
+  const latest = [...days]
+    .sort()
+    .reverse()
+    .find((day) => rats.some((rat) => (entry.healthByAnimal.get(rat.id) ?? []).some((h) => h.date === day)));
+  if (!latest) return { weighedOn: "", weights: rats.map(() => "") };
+  return {
+    weighedOn: latest,
+    weights: rats.map((rat) => {
+      const reading = (entry.healthByAnimal.get(rat.id) ?? []).find((h) => h.date === latest);
+      return reading ? formatGrams(reading.weightG) : "";
+    }),
+  };
+}
+
+function sheetNotes(sessions: Array<SessionListItem | null>, entry: LogbookEntry, names: Map<string, string>): string[] {
+  const lines = sessions.flatMap((session, index) =>
+    session
+      ? noteRows(
+          (entry.notesBySession.get(session.id) ?? []).filter((note) => note.scope.kind !== "animal"),
+          names,
+        ).map((note) => `S${index + 1} ${note.offset === "—" ? note.time : note.offset} ${note.scope}: ${note.body}`)
+      : [],
+  );
+  if (lines.length <= SHEET.noteRows) return lines;
+  const kept = lines.slice(0, SHEET.noteRows - 1);
+  return [...kept, `+ ${lines.length - kept.length} more notes in the full log that follows`];
+}
+
+/**
+ * Every page of the cohort's log sheet, oldest session first; or, given a
+ * session, just the page it falls on — the page that replaces the one in the
+ * binder.
+ */
+export function buildSheets(
+  cohortName: string,
+  entry: LogbookEntry,
+  summary: AnalyticsSummary | null,
+  names: Map<string, string>,
+  onlySessionId: string | null = null,
+): SheetPage[] {
+  const rats = sheetRats(entry, summary, names);
+  const perPage = SHEET.sessions(rats.length);
+  const ordered = oldestFirst(entry.sessions);
+  const pages = Math.max(1, Math.ceil(ordered.length / perPage));
+  const sheets: SheetPage[] = [];
+  for (let page = 0; page < pages; page++) {
+    const sessions = Array.from({ length: perPage }, (_, i) => ordered[page * perPage + i] ?? null);
+    if (onlySessionId !== null && !sessions.some((s) => s?.id === onlySessionId)) continue;
+    const filled = sessions.filter((s): s is SessionListItem => s !== null);
+    const counted = summary ? filled.flatMap((s) => sessionRunsOf(summary, s.id)) : [];
+    const columns = conditionColumns(counted, summary?.profileGroups ?? []);
+    const first = filled[0];
+    const last = filled[filled.length - 1];
+    sheets.push({
+      page: page + 1,
+      pages,
+      title: [...new Set(filled.map((s) => s.prefixName))].join(" / ") || "Session log",
+      cohort: cohortName,
+      sessions:
+        first && last
+          ? first === last
+            ? `${first.prefixName}_${first.sessionNumber}`
+            : `${first.prefixName}_${first.sessionNumber} – ${last.prefixName}_${last.sessionNumber}`
+          : "",
+      odors: sheetOdorNames(columns).map((name, i) => ({
+        name,
+        code: columns[i]!.triggerCode === null ? "" : String(columns[i]!.triggerCode),
+      })),
+      wells: wellGroups(columns)?.map(({ label, span, side }) => ({ label, span, side })) ?? null,
+      rats: rats.map((rat) => rat.name),
+      ...sheetWeights(entry, rats, filled.map((s) => s.date)),
+      blocks: sessions.map((s) => s && sheetBlock(s, entry, summary, rats, columns)),
+      notes: sheetNotes(sessions, entry, names),
+      minCounted: summary?.minCountedTrials ?? null,
+    });
+  }
+  return forPrint(sheets);
 }

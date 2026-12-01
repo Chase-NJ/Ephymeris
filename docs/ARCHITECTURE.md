@@ -797,7 +797,8 @@ arrives at its title page and turns to the latest session while still fading in.
 ### Printed documents
 
 The PDF exporter ([DATA.md](DATA.md#exporting-a-log)) prints **Void ink on paper**, each token darkened on its
-own hue for WCAG AA (`features/logbook/pdf/theme.ts`).
+own hue for WCAG AA (`features/logbook/pdf/theme.ts`). The [log sheet](DATA.md#the-log-sheet) is the exception:
+solid black only, no grey and no tint, so a laser printer never halftones it and a photocopy keeps it.
 
 <a id="dependency-policy"></a>
 The dependency policy lives in [DEVELOPING.md](DEVELOPING.md#dependency-policy).

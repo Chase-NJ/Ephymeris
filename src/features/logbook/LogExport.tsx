@@ -5,13 +5,14 @@ import { Button } from "@/components/common/controls";
 import { useAnalyticsStore } from "@/features/analytics/context";
 import { SAVE_STEPS, trackExport } from "@/lib/exports/jobs";
 import type { SessionListItem } from "@/features/analytics/types";
-import { buildCohort, buildSession } from "./document";
+import { buildCohort, buildSession, buildSheets } from "./document";
 import type { LogbookEntry } from "./store";
 import { useSidecar } from "@/lib/ws/context";
 
 /**
  * Save the log as a PDF (`USER-GUIDE.md#saving-the-log-as-a-pdf`): the
- * session on screen, or the cohort's whole logbook. The performance table
+ * session on screen, or the cohort's whole logbook, each opening with the
+ * filled-in log sheet. The performance table
  * needs the Analytics summary, so it is fetched first — usually already
  * cached, because the Log has been showing it. Progress, the saved file and
  * any failure are on the export card (`ARCHITECTURE.md#export-progress`).
@@ -56,6 +57,7 @@ export function LogExport({
           return kind === "session" && session
             ? pdf.exportSessionPdf(
                 buildSession(session, entry, summary, names, now),
+                buildSheets(cohortName, entry, summary, names, session.id),
                 cohortName,
                 exportedAt,
                 tracker,

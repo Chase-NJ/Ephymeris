@@ -11,13 +11,14 @@ import { createElement } from "react";
 
 import { saveFile, slug } from "@/features/analytics/report/capture";
 import type { ExportTracker } from "@/lib/exports/jobs";
-import type { DocCohort, DocSession } from "../document";
+import type { DocCohort, DocSession, SheetPage } from "../document";
 
 const PDF = { name: "PDF document", extensions: ["pdf"] };
 
 /** Render to bytes without saving — what the save path and a check both use. */
 export async function renderSessionPdf(
   session: DocSession,
+  sheets: SheetPage[],
   cohortName: string,
   exportedAt: string,
 ): Promise<Blob> {
@@ -25,7 +26,7 @@ export async function renderSessionPdf(
     import("@react-pdf/renderer"),
     import("./documents"),
   ]);
-  return pdf(createElement(SessionLogDocument, { session, cohortName, exportedAt }) as never).toBlob();
+  return pdf(createElement(SessionLogDocument, { session, sheets, cohortName, exportedAt }) as never).toBlob();
 }
 
 export async function renderCohortPdf(cohort: DocCohort): Promise<Blob> {
@@ -39,11 +40,12 @@ export async function renderCohortPdf(cohort: DocCohort): Promise<Blob> {
 /** Resolves to the saved path, or null if the operator cancelled. */
 export async function exportSessionPdf(
   session: DocSession,
+  sheets: SheetPage[],
   cohortName: string,
   exportedAt: string,
   tracker?: ExportTracker,
 ): Promise<string | null> {
-  const blob = await renderSessionPdf(session, cohortName, exportedAt);
+  const blob = await renderSessionPdf(session, sheets, cohortName, exportedAt);
   return saveFile(blob, `${slug(cohortName)}_${slug(session.title)}_${session.date}_log.pdf`, PDF, tracker);
 }
 

@@ -498,7 +498,8 @@ A weight belongs to the animal and the day, so two sessions on one day show the 
 **Performance** is the Analytics session table, laid out like the paper log sheet: for each animal, the
 share of sampled trials rewarded over **R/A** (trials rewarded / trials administered, i.e. sampled), for all
 odors and then per odor. Odors are grouped under **Right well →** and **← Left well**, each with its onset
-code; **†** marks fewer trials than the cohort's minimum. **Changes since last time** lists, per animal, the task, box or
+code; **†** marks fewer trials than the cohort's minimum. The PDF prints the same counts onto the sheet
+itself ([Saving the log as a PDF](#saving-the-log-as-a-pdf)). **Changes since last time** lists, per animal, the task, box or
 settings that differ from its previous session.
 
 **Recording** appears for a session recorded with Intan. Each square is one electrode site: filled is
@@ -523,8 +524,17 @@ named in the rescan's line: add the animal and rescan to attach it.
 
 ### Saving the log as a PDF
 
-**Session PDF** saves the open session; **Logbook PDF** saves every session, oldest first, after a cover
-of open flags. Characters the PDF fonts lack (Chinese, emoji) print as `?`.
+Both open with the lab's **log sheet**, filled in: the black-and-white binder page, a block per session
+and a row per rat, ready to print at 100% on US Letter and file beside hand-filled sheets.
+**Session PDF** gives the sheet page the open session falls on (its later blocks blank, to fill in by hand
+or reprint), then that session's full log. **Logbook PDF** gives every sheet page, then a cover of open flags
+and every session's full log, oldest first. Characters the PDF fonts lack (Chinese, emoji) print as `?`.
+
+On the sheet, each rat's row has R, A and **%** over all odors, then R and A per odor under its well, as in
+**Performance**. A rat that ran twice in a session has both runs added up and noted `2 runs pooled`; a false
+start is noted, never counted. **†** in a box marks an A under the cohort's minimum. A note about one rat goes
+in its row, session notes on the lines at the foot. The weight row is the page's latest weigh-in day.
+Anything the app was not told (weights never entered, a recovered run's box) is left blank to write in.
 
 ## Updating Ephymeris
 

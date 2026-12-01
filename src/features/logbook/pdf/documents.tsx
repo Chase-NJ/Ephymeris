@@ -9,9 +9,10 @@
 
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
-import type { DocCohort, DocPerformance, DocSession } from "../document";
+import type { DocCohort, DocPerformance, DocSession, SheetPage } from "../document";
 
 import { registerFonts } from "./fonts";
+import { SheetPageView } from "./sheet";
 import { FAMILY, PAPER } from "./theme";
 
 registerFonts();
@@ -380,17 +381,23 @@ function SessionBody({ session }: { session: DocSession }) {
   );
 }
 
+/** The log sheet's page for the session first, then the session's full log. */
 export function SessionLogDocument({
   session,
+  sheets,
   cohortName,
   exportedAt,
 }: {
   session: DocSession;
+  sheets: SheetPage[];
   cohortName: string;
   exportedAt: string;
 }) {
   return (
     <Document title={`${session.title} — session log`} author="Ephymeris" creator="Ephymeris">
+      {sheets.map((sheet) => (
+        <SheetPageView key={sheet.page} sheet={sheet} exportedAt={exportedAt} />
+      ))}
       <Page size="LETTER" style={s.page}>
         <SessionHeader session={session} cohortName={cohortName} />
         <SessionBody session={session} />
@@ -400,9 +407,13 @@ export function SessionLogDocument({
   );
 }
 
+/** Every page of the log sheet, then the cover and each session's full log. */
 export function CohortLogbookDocument({ cohort }: { cohort: DocCohort }) {
   return (
     <Document title={`${cohort.cohortName} — logbook`} author="Ephymeris" creator="Ephymeris">
+      {cohort.sheets.map((sheet) => (
+        <SheetPageView key={sheet.page} sheet={sheet} exportedAt={cohort.exportedAt} />
+      ))}
       <Page size="LETTER" style={s.page}>
         <View style={{ marginTop: 120 }}>
           <Text style={s.kicker}>Logbook</Text>

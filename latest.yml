@@ -1,8 +1,8 @@
-version: 2.0.0-beta.22
+version: 2.0.0-beta.28
 files:
-  - url: https://github.com/Chase-NJ/Ephymeris/releases/download/v2.0.0-beta.22/Ephymeris-2.0.0-beta.22-setup.exe
-    sha512: egW7cZ4g5ySov/m0MlIHBSzi4dCnxtf6zTYBrKclLEkCgiRvSP6PgOFdZARif80p1o5cZuO40rxSJTNWoHbPTQ==
-    size: 250468479
-path: https://github.com/Chase-NJ/Ephymeris/releases/download/v2.0.0-beta.22/Ephymeris-2.0.0-beta.22-setup.exe
-sha512: egW7cZ4g5ySov/m0MlIHBSzi4dCnxtf6zTYBrKclLEkCgiRvSP6PgOFdZARif80p1o5cZuO40rxSJTNWoHbPTQ==
-releaseDate: '2026-11-24T17:44:25.598Z'
+  - url: https://github.com/Chase-NJ/Ephymeris/releases/download/v2.0.0-beta.28/Ephymeris-2.0.0-beta.28-setup.exe
+    sha512: B3HyjtOjpzRxBmyG13tqQeHGYkw7edcBqI63RHe/rkX11nVq1KbjQ90zrkGFC4OXmwXuHOvBJ8pCw0QoEoIWiw==
+    size: 250294151
+path: https://github.com/Chase-NJ/Ephymeris/releases/download/v2.0.0-beta.28/Ephymeris-2.0.0-beta.28-setup.exe
+sha512: B3HyjtOjpzRxBmyG13tqQeHGYkw7edcBqI63RHe/rkX11nVq1KbjQ90zrkGFC4OXmwXuHOvBJ8pCw0QoEoIWiw==
+releaseDate: '2026-12-01T21:11:51.926Z'

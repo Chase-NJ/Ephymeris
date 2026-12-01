@@ -202,22 +202,37 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 /**
  * The screen's table on paper (`SessionTable`'s layout): one column per
- * condition, each cell the rewarded share over the sampled count, and the
- * run's clock folded under the animal's name — so ten conditions fit a
- * Letter page's 524pt without shrinking the type.
+ * condition, grouped under the well it pays at, each cell the rewarded share
+ * over R/A, and the run's clock folded under the animal's name — so ten
+ * conditions fit a Letter page's 524pt without shrinking the type.
  */
 function Performance({ performance }: { performance: DocPerformance }) {
-  const groups = ["all", ...performance.conditions];
+  const groups = [{ name: "all", code: null }, ...performance.conditions];
   const animalWidth = 96;
   const column = { flexGrow: 1, flexBasis: 0, textAlign: "right" as const, paddingLeft: 3 };
   return (
     <View>
+      {performance.wells && (
+        <View style={{ flexDirection: "row" }}>
+          <View style={{ width: animalWidth }} />
+          <View style={{ flexGrow: 1, flexBasis: 0, paddingLeft: 3 }} />
+          {performance.wells.map((well, index) => (
+            <Text
+              key={index}
+              style={[s.th, { flexGrow: well.span, flexBasis: 0, textAlign: "center", paddingLeft: 3 }]}
+            >
+              {well.label}
+            </Text>
+          ))}
+        </View>
+      )}
       <View style={[s.tableHead, { alignItems: "flex-end" }]}>
         <Text style={[s.th, { width: animalWidth }]}>animal</Text>
         {groups.map((group, index) => (
-          <Text key={group + index} style={[s.th, column, index === 0 ? { color: PAPER.ink } : {}]}>
-            {group}
-          </Text>
+          <View key={group.name + index} style={column}>
+            <Text style={[s.th, index === 0 ? { color: PAPER.ink } : {}]}>{group.name}</Text>
+            {group.code !== null && <Text style={s.time}>{group.code}</Text>}
+          </View>
         ))}
       </View>
       {performance.rows.map((row) => (
@@ -239,15 +254,16 @@ function Performance({ performance }: { performance: DocPerformance }) {
                   {cell.rate}
                   {cell.thin ? "*" : ""}
                 </Text>
-                <Text style={[s.time, { marginTop: 1 }]}>{cell.sampled}</Text>
+                <Text style={[s.time, { marginTop: 1 }]}>{cell.counts}</Text>
               </View>
             ))
           )}
         </View>
       ))}
       <Text style={s.fine}>
-        Each cell: the share of sampled trials that ended with the reward delivered, over the number
-        of trials sampled to completion. * fewer trials than the cohort's minimum — read loosely.
+        Each cell: the share of sampled trials that ended with the reward delivered, over R/A —
+        trials rewarded / trials sampled to completion. * fewer trials than the cohort's minimum —
+        read loosely.
       </Text>
     </View>
   );

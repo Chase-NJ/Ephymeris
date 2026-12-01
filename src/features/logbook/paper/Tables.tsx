@@ -6,9 +6,11 @@ import {
   conditionName,
   formatClock,
   programOf,
+  rewardedOfSampled,
   runEnd,
   shortClock,
   unscoredReason,
+  wellGroups,
   type ConditionColumn,
 } from "@/features/analytics/session";
 import type { RunSummary, TrialOutcomes } from "@/features/analytics/types";
@@ -39,8 +41,9 @@ import { AnimalMark, Caption, Footnote, SiteStrip, Sparkline } from "./parts";
 
 /**
  * How each animal did (`DATA.md#pooling-across-tasks`): one row per counted
- * run, one column per condition the session's tasks declare, each cell the
- * share of sampled trials that paid out over how many were sampled. The same
+ * run, one column per condition the session's tasks declare, grouped by the
+ * well it pays at, each cell the share of sampled trials that paid out over
+ * R/A, rewarded over sampled — the lab's paper log sheet, filled in. The same
  * numbers, from the same summary, as Analytics' session table.
  *
  * A rate from fewer trials than the cohort's minimum is printed and daggered,
@@ -69,22 +72,41 @@ export function PerformanceTable({
       isThin(run.outcomes, minCounted) ||
       columns.some((column) => isThin(conditionFor(run, column)?.outcomes ?? null, minCounted)),
   );
+  const wells = wellGroups(columns);
   return (
     <div>
       <Caption label={label}>
-        Share of sampled trials rewarded, over the number sampled.
+        Share of sampled trials rewarded, over R/A: rewarded / administered (sampled).
       </Caption>
       <div className="table-frame">
         <table className="booktabs text-[14.5px]">
           <thead>
+            {wells && (
+              <tr className="groups">
+                <th colSpan={2} />
+                {wells.map((well, index) => (
+                  <th
+                    key={index}
+                    scope="colgroup"
+                    colSpan={well.span}
+                    className="text-[12.5px]"
+                  >
+                    {well.label}
+                  </th>
+                ))}
+              </tr>
+            )}
             <tr>
               <th scope="col">Animal</th>
               <th scope="col" className="num">
                 All trials
               </th>
               {columns.map((column) => (
-                <th key={column.metricId} scope="col" className="num" title={column.label}>
+                <th key={column.metricId} scope="col" className="num wraps" title={column.label}>
                   {conditionName(column.label)}
+                  {column.triggerCode !== null && (
+                    <div className="text-[12px] font-normal text-ink-soft">{column.triggerCode}</div>
+                  )}
                 </th>
               ))}
             </tr>
@@ -174,7 +196,7 @@ function RateCell({
     <td className="num whitespace-nowrap" data-selectable>
       <span className={strong ? "font-bold" : ""}>{Math.round(outcomes.pRewarded * 100)}%</span>
       {isThin(outcomes, minCounted) && <sup>†</sup>}
-      <div className="text-[12.5px] leading-tight text-ink-soft">{outcomes.administered}</div>
+      <div className="text-[12.5px] leading-tight text-ink-soft">{rewardedOfSampled(outcomes)}</div>
     </td>
   );
 }

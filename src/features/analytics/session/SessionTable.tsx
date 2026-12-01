@@ -7,11 +7,13 @@ import {
   conditionName,
   formatClock,
   programOf,
+  rewardedOfSampled,
   runEnd,
   shortClock,
   tableMinWidth,
   tableTemplate,
   unscoredReason,
+  wellGroups,
   type ConditionColumn,
 } from "../session";
 import type { ProfileSource, RunSummary, TrialOutcomes } from "../types";
@@ -22,9 +24,11 @@ import { springSnappy } from "@/lib/motion";
  * The session at a glance, one row per animal (`DATA.md#pooling-across-tasks`)
  * — the comparison the cards cannot give without reading six of them.
  *
- * **One narrow column per condition.** Each cell stacks the two numbers that
+ * **One narrow column per condition.** Each cell stacks the numbers that
  * belong together: the share of sampled trials that paid out, as a chip, over
- * how many trials were sampled. They used to be a pair of side-by-side columns,
+ * the lab log sheet's R/A — rewarded over sampled — so the sheet is copied off
+ * the screen without arithmetic. Conditions are grouped by the well they pay
+ * at, under a header row naming it, each with its onset code, as on the sheet. They used to be a pair of side-by-side columns,
  * which made every condition cost two columns — a four-odor task already
  * scrolled sideways. The animal's start, end and program fold into its own
  * cell for the same reason, so the table grows by one column per condition and
@@ -99,13 +103,40 @@ export function SessionTable({
 export function TableKey() {
   return (
     <p className="mt-2 font-mono text-[9px] text-static/70">
-      chip = rewarded: the reward was delivered and the animal held · number under it = trials
-      sampled to completion · outlined = under the cohort&rsquo;s minimum, read loosely
+      chip = rewarded: the reward was delivered and the animal held · R/A under it = trials
+      rewarded / trials sampled to completion · outlined = under the cohort&rsquo;s minimum, read
+      loosely
     </p>
   );
 }
 
 function Header({ columns, template }: { columns: ConditionColumn[]; template: string }) {
+  const wells = wellGroups(columns);
+  return (
+    <>
+      {wells && (
+        <div
+          className="grid border-b border-halo/50 pb-0.5 font-mono text-[10px] text-static/70"
+          style={{ gridTemplateColumns: template, columnGap: TABLE_COLUMNS.gap }}
+        >
+          <span style={{ gridColumn: "span 2" }} />
+          {wells.map((well, index) => (
+            <span
+              key={index}
+              className={`truncate text-center ${index > 0 ? "border-l border-halo/70" : ""}`}
+              style={{ gridColumn: `span ${well.span}` }}
+            >
+              {well.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <ConditionHeader columns={columns} template={template} />
+    </>
+  );
+}
+
+function ConditionHeader({ columns, template }: { columns: ConditionColumn[]; template: string }) {
   return (
     <div
       className="grid items-end border-b border-halo pb-1 font-mono text-[10px] leading-tight text-static/70"
@@ -119,14 +150,15 @@ function Header({ columns, template }: { columns: ConditionColumn[]; template: s
         all
       </span>
       {columns.map((column) => (
-        <span
-          key={column.metricId}
-          // Two lines, then clipped: the operator's own name for the condition,
-          // wrapping rather than truncating, with the full label on hover.
-          className="line-clamp-2 text-right break-words"
-          title={column.label}
-        >
-          {conditionName(column.label)}
+        <span key={column.metricId} className="text-right" title={column.label}>
+          {/* Two lines, then clipped: the operator's own name for the condition,
+              wrapping rather than truncating, with the full label on hover. */}
+          <span className="line-clamp-2 break-words">{conditionName(column.label)}</span>
+          {column.triggerCode !== null && (
+            <span className="block text-[9px] text-static/50 tabular-nums">
+              {column.triggerCode}
+            </span>
+          )}
         </span>
       ))}
     </div>
@@ -257,8 +289,8 @@ function Identity({
 
 /**
  * One condition's numbers: the rewarded share as a chip on the diverging
- * ramp (`DATA.md#colour-palette`), and under it how many trials were sampled
- * — the denominator, kept beside the rate it qualifies. Below `minCounted`
+ * ramp (`DATA.md#colour-palette`), and under it R/A, rewarded over sampled —
+ * the counts kept beside the rate they make. Below `minCounted`
  * sampled trials the chip drops to an outline: flagged, never suppressed
  * (`ANALYTICS.md#uncertainty`). A condition this run's task doesn't declare is a
  * dash, never a zero.
@@ -322,7 +354,7 @@ function Cell({
           emphasis ? "text-starlight/80" : "text-static/70"
         }`}
       >
-        {sampled}
+        {rewardedOfSampled(outcomes)}
       </span>
     </span>
   );

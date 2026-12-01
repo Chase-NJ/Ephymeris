@@ -190,6 +190,19 @@
   .booktabs .num {
     text-align: right;
   }
+  /* A long column name wraps at its spaces and hyphens, never mid-word. */
+  .booktabs thead th.wraps {
+    white-space: normal;
+  }
+  /* `\cmidrule`: a header row grouping the columns under it, ruled only under a group. */
+  .booktabs thead tr.groups th {
+    border-bottom-width: 0.5px;
+    padding-bottom: 2px;
+    text-align: center;
+  }
+  .booktabs thead tr.groups th:empty {
+    border-bottom: none;
+  }
   /* `\midrule` with a label: the part of a table that is a different group. */
   .booktabs .midrule td {
     border-top: 0.75px solid var(--color-ink);

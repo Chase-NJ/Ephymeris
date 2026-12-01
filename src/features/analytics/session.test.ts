@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   TABLE_FITS_CONDITIONS,
+  conditionColumns,
+  rewardedOfSampled,
   shortClock,
   tableMinWidth,
   tableTemplate,
   unscoredReason,
+  wellGroups,
 } from "./session";
-import type { RunSummary } from "./types";
+import type { AnswerSide, ProfileGroup, RunSummary, TrialOutcomes } from "./types";
 
 /** The Log's readout at the lab machines' 1920px, the narrower of the two
  *  homes the table has (`max-w-6xl` less the rail, its gap and padding). */
@@ -38,5 +41,64 @@ describe("why a run has no numbers", () => {
 
   it("gives a scored run no reason", () => {
     expect(unscoredReason(run("ok"))).toBeNull();
+  });
+});
+
+describe("the eight-odor log sheet's columns", () => {
+  /** Declared as the eight-odor task declares them: right and left odors alternating. */
+  const ODORS: [string, number, AnswerSide][] = [
+    ["GR-Sandalwood", 101, "right"],
+    ["GL-Orange", 103, "left"],
+    ["GR-Vanilla", 102, "right"],
+    ["GL-Patch Ouli", 104, "left"],
+    ["GR-Pine Needle", 105, "right"],
+    ["GL-Green Apple", 106, "left"],
+    ["GR-Anise Star", 107, "right"],
+    ["GL-Lemon", 108, "left"],
+  ];
+  const run = {
+    conditions: ODORS.map(([odor, code], index) => ({
+      metricId: `p_correct_${index + 1}`,
+      label: `P(well | ${odor})`,
+      triggerCode: code,
+      outcomes: {} as TrialOutcomes,
+      answerSide: null,
+    })),
+    metrics: ODORS.map(([, , side], index) => ({ id: `p_correct_${index + 1}`, answerSide: side })),
+    profileHash: "h",
+  } as unknown as RunSummary;
+
+  it("puts the right-well odors first, then the left, each in declared order", () => {
+    const columns = conditionColumns([run], []);
+    expect(columns.map((c) => c.triggerCode)).toEqual([101, 102, 105, 107, 103, 104, 106, 108]);
+    expect(columns.map((c) => c.side)).toEqual([...Array(4).fill("right"), ...Array(4).fill("left")]);
+  });
+
+  it("heads each well's columns once", () => {
+    expect(wellGroups(conditionColumns([run], []))).toEqual([
+      { side: "right", label: "Right well →", span: 4 },
+      { side: "left", label: "← Left well", span: 4 },
+    ]);
+  });
+
+  it("takes a run with no outcomes' wells from its profile group", () => {
+    const unscored = { conditions: [], metrics: [], profileHash: "g" } as unknown as RunSummary;
+    const group = {
+      hash: "g",
+      metrics: [
+        { id: "go_l", label: "P(left well | Go left)", answerSide: "left" },
+        { id: "go_r", label: "P(right well | Go right)", answerSide: "right" },
+      ],
+    } as ProfileGroup;
+    expect(conditionColumns([unscored], [group]).map((c) => c.metricId)).toEqual(["go_r", "go_l"]);
+  });
+
+  it("draws no well row when no column knows its well", () => {
+    const blind = { ...run, metrics: [] } as unknown as RunSummary;
+    expect(wellGroups(conditionColumns([blind], []))).toBeNull();
+  });
+
+  it("prints R/A as rewarded over sampled", () => {
+    expect(rewardedOfSampled({ rewarded: 28, administered: 40 } as TrialOutcomes)).toBe("28/40");
   });
 });

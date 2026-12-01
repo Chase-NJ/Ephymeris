@@ -17,7 +17,7 @@ import { CohortLogbookDocument } from "./pdf/documents";
 import { forPrint, type DocCohort, type DocSession } from "./document";
 
 function session(n: number): DocSession {
-  const cell = { sampled: "60", rate: "70%", thin: false };
+  const cell = { counts: "42/60", rate: "70%", thin: false };
   return {
     id: `s${n}`,
     title: `2O-Bdisc_${n}`,
@@ -34,7 +34,14 @@ function session(n: number): DocSession {
       { offset: "T+08:00", time: "09:08:00", tag: "Hardware", scope: "Box 2", body: "Beam flickers => re-seated.", flag: "carry forward" },
     ],
     performance: {
-      conditions: ["Odor A → right", "Odor B → left"],
+      conditions: [
+        { name: "Odor A", code: "101" },
+        { name: "Odor B", code: "103" },
+      ],
+      wells: [
+        { label: "Right well →", span: 1 },
+        { label: "← Left well", span: 1 },
+      ],
       rows: [1, 2, 3, 4, 5, 6].map((i) => ({
         animal: `remy${i}`,
         start: "09:00:00",

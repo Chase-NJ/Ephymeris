@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { SessionListItem } from "@/features/analytics/types";
-import { buildSession, forPrint } from "./document";
+import type {
+  AnalyticsSummary,
+  RunSummary,
+  SessionListItem,
+  TrialOutcomes,
+} from "@/features/analytics/types";
+import { buildSession, forPrint, performanceOf } from "./document";
 import { indexLogbook } from "./store";
 import type { SessionNote } from "./types";
 
@@ -86,6 +91,54 @@ describe("buildSession", () => {
     expect(doc.changes).toEqual([{ animal: "remy1", box: "box 1", parts: ["rewardUl 20 -> 25"] }]);
     expect(doc.changesNote).toBeNull();
     expect(doc.performance).toBeNull();
+  });
+});
+
+describe("performanceOf", () => {
+  const tally = (rewarded: number, administered: number) =>
+    ({ rewarded, administered, pRewarded: rewarded / administered }) as TrialOutcomes;
+  const run = {
+    runId: "r1",
+    sessionId: "s1",
+    animalId: "a1",
+    startedAt: "2026-10-30T11:29:26Z",
+    endedAt: "2026-10-30T12:29:26Z",
+    status: "ok",
+    falseStart: false,
+    profileHash: "h",
+    outcomes: tally(10, 17),
+    conditions: [
+      { metricId: "p1", label: "P(right well | GR-Sandalwood)", triggerCode: 101, outcomes: tally(5, 6) },
+      { metricId: "p2", label: "P(left well | GL-Orange)", triggerCode: 103, outcomes: tally(5, 11) },
+    ],
+    metrics: [
+      { id: "p1", answerSide: "right" },
+      { id: "p2", answerSide: "left" },
+    ],
+  } as unknown as RunSummary;
+  const summary = {
+    runs: [run],
+    falseStarts: [],
+    animals: [{ id: "a1", name: "remy1" }],
+    profileGroups: [],
+    minCountedTrials: 10,
+  } as unknown as AnalyticsSummary;
+
+  it("prints the log sheet's R/A and % per odor, under the well it pays at", () => {
+    const performance = performanceOf(summary, "s1", new Map())!;
+    expect(performance.wells).toEqual([
+      { label: "Right well →", span: 1 },
+      { label: "← Left well", span: 1 },
+    ]);
+    expect(performance.conditions).toEqual([
+      { name: "GR-Sandalwood", code: "101" },
+      { name: "GL-Orange", code: "103" },
+    ]);
+    expect(performance.rows[0]!.cells).toEqual([
+      { counts: "10/17", rate: "59%", thin: false },
+      { counts: "5/6", rate: "83%", thin: true },
+      { counts: "5/11", rate: "45%", thin: false },
+    ]);
   });
 });
 

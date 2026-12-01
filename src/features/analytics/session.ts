@@ -12,6 +12,7 @@
 
 import type {
   AnalyticsSummary,
+  AnswerSide,
   ConditionOutcomes,
   ProfileGroup,
   RunSummary,
@@ -106,18 +107,28 @@ export interface ConditionColumn {
   metricId: string;
   label: string;
   triggerCode: number | null;
+  /** The well this condition pays at, from its metric's own `answerSide`;
+   *  null when the profile cannot prove one. */
+  side: AnswerSide | null;
 }
 
+/** The order the wells are printed in: the right well first, as on the
+ *  lab's paper log sheet, then the left, then answers that are not a well. */
+const SIDE_ORDER: readonly (AnswerSide | null)[] = ["right", "left", "withhold", "port", null];
+
 /**
- * The union of conditions across the session's runs, in first-seen authored
- * order — **derived from the task profiles, never written down**. On the
- * shipped tasks this yields exactly Go-R and Go-L; a run whose task doesn't
- * declare a column simply dashes it.
+ * The union of conditions across the session's runs — **derived from the task
+ * profiles, never written down** — grouped by the well each pays at (right,
+ * then left, then the rest), first-seen authored order within a well. On the
+ * shipped two-odor tasks this yields exactly Go-R and Go-L; on the eight-odor
+ * task, its four right-well odors and then its four left-well ones. A run whose
+ * task doesn't declare a column simply dashes it.
  *
  * `run.conditions` is the source of truth (it carries id, label and trigger
- * together); `ProfileGroup.metrics` fills in for a run whose outcomes are
- * null, since its `conditions` is empty exactly then and its declared metrics
- * still name real columns.
+ * together), its side read off the run's metric of the same id;
+ * `ProfileGroup.metrics` fills in for a run whose outcomes are null, since its
+ * `conditions` is empty exactly then and its declared metrics still name real
+ * columns.
  */
 export function conditionColumns(
   runs: RunSummary[],
@@ -131,6 +142,7 @@ export function conditionColumns(
           metricId: condition.metricId,
           label: condition.label,
           triggerCode: condition.triggerCode,
+          side: run.metrics.find((m) => m.id === condition.metricId)?.answerSide ?? null,
         });
       }
     }
@@ -142,12 +154,57 @@ export function conditionColumns(
             metricId: metric.id,
             label: metric.label,
             triggerCode: null,
+            side: metric.answerSide,
           });
         }
       }
     }
   }
-  return [...seen.values()];
+  const columns = [...seen.values()];
+  return SIDE_ORDER.flatMap((side) => columns.filter((column) => column.side === side));
+}
+
+/** A run of adjacent columns sharing one well, for a header row above them. */
+export interface WellGroup {
+  side: AnswerSide | null;
+  /** Empty for columns whose side is unknown: nothing true to print. */
+  label: string;
+  span: number;
+}
+
+export const WELL_LABEL: Record<AnswerSide, string> = {
+  right: "Right well →",
+  left: "← Left well",
+  withhold: "No-go",
+  port: "Port",
+};
+
+/**
+ * The header row over the condition columns, which `conditionColumns` has
+ * already put well by well. Null when no column knows its well, so a task that
+ * cannot say draws no empty row.
+ */
+export function wellGroups(columns: ConditionColumn[]): WellGroup[] | null {
+  const groups: WellGroup[] = [];
+  for (const column of columns) {
+    const last = groups.at(-1);
+    if (last && last.side === column.side) last.span += 1;
+    else
+      groups.push({
+        side: column.side,
+        label: column.side ? WELL_LABEL[column.side] : "",
+        span: 1,
+      });
+  }
+  return groups.some((group) => group.side !== null) ? groups : null;
+}
+
+/**
+ * The log sheet's R/A, rewarded over administered (sampled to completion):
+ * the counts behind `pRewarded`, printed so a rate is never read without them.
+ */
+export function rewardedOfSampled(outcomes: TrialOutcomes): string {
+  return `${outcomes.rewarded}/${outcomes.administered}`;
 }
 
 /**

@@ -495,8 +495,10 @@ A weight belongs to the animal and the day, so two sessions on one day show the 
 
 ### Performance, recording and what changed
 
-**Performance** is the Analytics session table: for each animal, the share of sampled trials rewarded over
-the number sampled, per condition. **Changes since last time** lists, per animal, the task, box or
+**Performance** is the Analytics session table, laid out like the paper log sheet: for each animal, the
+share of sampled trials rewarded over **R/A** (trials rewarded / trials administered, i.e. sampled), for all
+odors and then per odor. Odors are grouped under **Right well →** and **← Left well**, each with its onset
+code; **†** marks fewer trials than the cohort's minimum. **Changes since last time** lists, per animal, the task, box or
 settings that differ from its previous session.
 
 **Recording** appears for a session recorded with Intan. Each square is one electrode site: filled is

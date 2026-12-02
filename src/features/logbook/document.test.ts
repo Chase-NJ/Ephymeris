@@ -10,6 +10,7 @@ import {
   boxRanges,
   buildSession,
   buildSheets,
+  buildWeek,
   forPrint,
   performanceOf,
   SHEET,
@@ -211,7 +212,7 @@ describe("buildSheets", () => {
     ["a10", "remy10"],
   ]);
 
-  it("fills a block per session and a row per rat, odors and wells from the runs", () => {
+  it("fills its day's block and a row per rat, odors and wells from the runs", () => {
     const s1 = session(1);
     const summary = {
       runs: [
@@ -241,7 +242,7 @@ describe("buildSheets", () => {
     });
     const [sheet, ...rest] = buildSheets("The Remys", entry, summary, names);
     expect(rest).toEqual([]);
-    expect(sheet!.page).toBe(1);
+    expect(sheet!).toMatchObject({ week: 1, span: "28 Sept – 2 Oct 2026", part: 1, parts: 1 });
     expect(sheet!.title).toBe("8O-Bdisc");
     expect(sheet!.sessions).toBe("8O-Bdisc_1");
     expect(sheet!.odors).toEqual([
@@ -255,9 +256,15 @@ describe("buildSheets", () => {
     expect(sheet!.rats).toEqual(["remy1", "remy2", "remy10"]);
     expect(sheet!.weighedOn).toBe("2026-10-01");
     expect(sheet!.weights).toEqual(["312.4", "", ""]);
-    expect(sheet!.blocks).toHaveLength(SHEET.sessions(3));
-    expect(sheet!.blocks.slice(1).every((b) => b === null)).toBe(true);
-    const block = sheet!.blocks[0]!;
+    // 1 Oct 2026 is a Thursday: the week's other days are dated and left blank.
+    expect(sheet!.blocks.map(({ tab, date, block }) => [tab, date, block?.number ?? null])).toEqual([
+      ["Mon", "2026-09-28", null],
+      ["Tue", "2026-09-29", null],
+      ["Wed", "2026-09-30", null],
+      ["Thu", "2026-10-01", "1"],
+      ["Fri", "2026-10-02", null],
+    ]);
+    const block = sheet!.blocks[3]!.block!;
     expect(block).toMatchObject({ number: "1", date: "2026-10-01", boxes: "1–3", note: "CJ · Steady -> fine" });
     const [remy1, remy2, remy10] = block.rows;
     // Two counted runs pool their counts, and say so.
@@ -273,11 +280,12 @@ describe("buildSheets", () => {
     expect(remy2).toEqual({ total: null, odors: [null, null], note: "false start set aside" });
     expect(remy10!.note).toBe("left bias");
     expect(remy10!.total!.percent).toBe("59");
-    expect(sheet!.notes).toEqual(["S1 T+08:00 Box 2: Beam flickers"]);
+    expect(sheet!.notes).toEqual(["Thu T+08:00 Box 2: Beam flickers"]);
     expect(sheet!.minCounted).toBe(10);
   });
 
-  it("pages a cohort the same way every time, and prints a session's own page", () => {
+  it("prints a sheet per real week, a weekend day only when something ran on it", () => {
+    // Thu 1 Oct to Wed 7 Oct 2026, a session a day, the weekend included.
     const sessions = [1, 2, 3, 4, 5, 6, 7].map(session);
     const summary = {
       runs: sessions.map((s) => run(s.id, "a1", 1, tally(5, 10), tally(5, 10))),
@@ -289,13 +297,58 @@ describe("buildSheets", () => {
     const entry = entryOf(sessions);
     const all = buildSheets("C", entry, summary, names);
     expect(SHEET.sessions(1)).toBe(5);
-    expect(all.map((p) => [p.page, p.pages, p.sessions])).toEqual([
-      [1, 2, "8O-Bdisc_1 – 8O-Bdisc_5"],
-      [2, 2, "8O-Bdisc_6 – 8O-Bdisc_7"],
+    expect(
+      all.map((p) => [p.week, p.span, `${p.part}/${p.parts}`, p.blocks.map((b) => `${b.tab}:${b.block?.number ?? ""}`)]),
+    ).toEqual([
+      // A week with more blocks than a page holds runs onto a second sheet, its spare blocks blank.
+      [1, "28 Sept – 2 Oct 2026", "1/2", ["Mon:", "Tue:", "Wed:", "Thu:1", "Fri:2"]],
+      [1, "28 Sept – 2 Oct 2026", "2/2", ["Sat:3", "Sun:4", ":", ":", ":"]],
+      [2, "5–9 Oct 2026", "1/1", ["Mon:5", "Tue:6", "Wed:7", "Thu:", "Fri:"]],
     ]);
-    const own = buildSheets("C", entry, summary, names, "s6");
-    expect(own).toEqual([all[1]]);
-    expect(own[0]!.blocks.map((b) => b?.number ?? null)).toEqual(["6", "7", null, null, null]);
+    expect(all[2]!.sessions).toBe("8O-Bdisc_5 – 8O-Bdisc_7");
+    // A session prints its own week, the same sheet as in the whole logbook.
+    expect(buildSheets("C", entry, summary, names, "s6")).toEqual([all[2]]);
+    expect(buildSheets("C", entry, summary, names, "s3")).toEqual(all.slice(0, 2));
+  });
+
+  it("gives a day's second session a block of its own, and skips weeks nothing ran in", () => {
+    const sessions = [
+      session(5),
+      { ...session(6), id: "s6b", sessionNumber: "6b", date: "2026-10-06", ordinal: 7 },
+      session(6),
+      { ...session(20), ordinal: 20 },
+    ];
+    const sheets = buildSheets("C", entryOf(sessions), null, names);
+    // Six blocks run onto a second sheet; the 20th is a Tuesday two weeks on:
+    // week 3, with no sheet for week 2.
+    expect(sheets.map((p) => `${p.week}:${p.part}/${p.parts}`)).toEqual(["1:1/2", "1:2/2", "3:1/1"]);
+    expect(sheets[0]!.blocks.map((b) => `${b.tab}:${b.block?.number ?? ""}`)).toEqual([
+      "Mon:5",
+      "Tue 1:6",
+      "Tue 2:6b",
+      "Wed:",
+      "Thu:",
+    ]);
+    expect(sheets[1]!.blocks.map((b) => b.tab)).toEqual(["Fri", "", "", "", ""]);
+  });
+
+  it("reads the weight row from any day of the week, one nothing ran on included", () => {
+    const entry = entryOf([session(5)], {
+      health: [{ animalId: "a2", date: "2026-10-08", weightG: 280, baseline: false, recordedAt: "x" }],
+    });
+    const [sheet] = buildSheets("C", entry, null, names);
+    expect(sheet!.weighedOn).toBe("2026-10-08");
+    expect(sheet!.weights).toEqual(["", "280.0", ""]);
+  });
+
+  it("builds a session's week: its sheet, then every session that week, oldest first", () => {
+    const sessions = [session(1), session(2), session(5)];
+    const week = buildWeek("C", entryOf(sessions), null, names, "s2", new Date("2026-10-09T12:00:00Z"))!;
+    expect(week.monday).toBe("2026-09-28");
+    expect(week.span).toBe("28 Sept – 2 Oct 2026");
+    expect(week.sessions.map((s) => s.title)).toEqual(["8O-Bdisc_1", "8O-Bdisc_2"]);
+    expect(week.sheets.map((p) => p.week)).toEqual([1]);
+    expect(buildWeek("C", entryOf(sessions), null, names, "gone", new Date())).toBeNull();
   });
 
   it("drops blocks from a page before its rows get too small to write in", () => {
@@ -310,7 +363,7 @@ describe("buildSheets", () => {
     expect(sheet!.rats).toEqual(["remy1", "remy2", "remy10"]);
     expect(sheet!.odors).toEqual([]);
     expect(sheet!.wells).toBeNull();
-    expect(sheet!.blocks[0]!.rows[0]).toEqual({ total: null, odors: [], note: "" });
+    expect(sheet!.blocks[3]!.block!.rows[0]).toEqual({ total: null, odors: [], note: "" });
     expect(sheet!.minCounted).toBeNull();
   });
 

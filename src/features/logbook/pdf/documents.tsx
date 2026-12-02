@@ -9,7 +9,7 @@
 
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
-import type { DocCohort, DocPerformance, DocSession, SheetPage } from "../document";
+import type { DocCohort, DocPerformance, DocSession, DocWeek } from "../document";
 
 import { registerFonts } from "./fonts";
 import { SheetPageView } from "./sheet";
@@ -381,27 +381,31 @@ function SessionBody({ session }: { session: DocSession }) {
   );
 }
 
-/** The log sheet's page for the session first, then the session's full log. */
-export function SessionLogDocument({
-  session,
-  sheets,
+/** The week's log sheet first, then the full log of each session that week, oldest first. */
+export function WeekLogDocument({
+  week,
   cohortName,
   exportedAt,
 }: {
-  session: DocSession;
-  sheets: SheetPage[];
+  week: DocWeek;
   cohortName: string;
   exportedAt: string;
 }) {
+  const footer = `Ephymeris · ${cohortName} · week of ${week.span} · exported ${exportedAt}`;
   return (
-    <Document title={`${session.title} — session log`} author="Ephymeris" creator="Ephymeris">
-      {sheets.map((sheet) => (
-        <SheetPageView key={sheet.page} sheet={sheet} exportedAt={exportedAt} />
+    <Document title={`${cohortName} — week of ${week.span}`} author="Ephymeris" creator="Ephymeris">
+      {week.sheets.map((sheet) => (
+        <SheetPageView key={sheet.key} sheet={sheet} exportedAt={exportedAt} />
       ))}
       <Page size="LETTER" style={s.page}>
-        <SessionHeader session={session} cohortName={cohortName} />
-        <SessionBody session={session} />
-        <Footer left={`Ephymeris · ${cohortName} · ${session.title} · exported ${exportedAt}`} />
+        {week.sessions.map((session, index) => (
+          <View key={session.id}>
+            {index > 0 && <View style={s.divider} minPresenceAhead={160} />}
+            <SessionHeader session={session} cohortName={cohortName} />
+            <SessionBody session={session} />
+          </View>
+        ))}
+        <Footer left={footer} />
       </Page>
     </Document>
   );
@@ -412,7 +416,7 @@ export function CohortLogbookDocument({ cohort }: { cohort: DocCohort }) {
   return (
     <Document title={`${cohort.cohortName} — logbook`} author="Ephymeris" creator="Ephymeris">
       {cohort.sheets.map((sheet) => (
-        <SheetPageView key={sheet.page} sheet={sheet} exportedAt={cohort.exportedAt} />
+        <SheetPageView key={sheet.key} sheet={sheet} exportedAt={cohort.exportedAt} />
       ))}
       <Page size="LETTER" style={s.page}>
         <View style={{ marginTop: 120 }}>

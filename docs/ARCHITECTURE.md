@@ -776,7 +776,7 @@ the app's tokens and controls. Everything inside **`.paper`** follows `styles/pa
 > (`Button`, `Dropdown`, `HudTile`); nothing outside it may use a paper token.
 
 `paper/Notebook.tsx` owns the turn and nothing else. A spread is an id in `features/logbook/pages.ts`'s order:
-the front matter (title page and contents), then one spread per session, **oldest first**. Going forward
+the front matter (title page and contents, filed by month, week and day), then one spread per session, **oldest first**. Going forward
 the right page lifts on the spine and lands as the next spread's left; a turn asked for mid-turn finishes
 the one in the air at once. Reduced motion swaps the spread with no leaf.
 

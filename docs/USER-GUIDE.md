@@ -449,13 +449,16 @@ summary, the notes); what was measured is on the right (performance, weights, re
 | To | Do |
 |---|---|
 | Turn one page | **←** / **→**, or the arrows either side of the notebook |
+| Jump a week | **[** / **]** |
 | Jump a month | **PgUp** / **PgDn**, or a month's tab on the notebook's edge |
 | Open the contents | **Home**, or **Contents** |
 | Open the latest session | **End**, or **Latest** |
 
 The notebook opens on the running session, else the latest. Its first spread is the **title page** and the
-**contents**: every session under its month with its note count, a flag for an open carried-forward note
-and, for a recorded session, how many of its sites were unit-like; click a line to open that page.
+**contents**: every session under its month, its week (numbered from the cohort's first, Monday to Friday)
+and its day, with its note count, a flag for an open carried-forward note and, for a recorded session, how
+many of its sites were unit-like; click a line to open that page. A working day nothing ran on is a faint
+empty line, as it is a blank block on the printed week. The top of each right-hand page names its week.
 
 A page's heading is the day; under it are the session's start and end (when the first round began and
 the last ended; **~** when read from files) and **session folder**, which opens it. **Run by** and
@@ -524,16 +527,19 @@ named in the rescan's line: add the animal and rescan to attach it.
 
 ### Saving the log as a PDF
 
-Both open with the lab's **log sheet**, filled in: the black-and-white binder page, a block per session
-and a row per rat, ready to print at 100% on US Letter and file beside hand-filled sheets.
-**Session PDF** gives the sheet page the open session falls on (its later blocks blank, to fill in by hand
-or reprint), then that session's full log. **Logbook PDF** gives every sheet page, then a cover of open flags
-and every session's full log, oldest first. Characters the PDF fonts lack (Chinese, emoji) print as `?`.
+Both open with the lab's **log sheet**, filled in: the black-and-white binder page, one sheet per real
+week with a block for each day Monday to Friday and a row per rat, ready to print at 100% on US Letter and
+file beside hand-filled sheets. A day nothing ran on keeps its block, dated and blank; a second session on
+one day, or one on a weekend, gets a block of its own.
+**Week PDF** gives the week the open session ran in: its sheet (later days blank, to fill in by hand or
+reprint once the week is done), then the full log of each session that week. **Logbook PDF** gives every
+week's sheet, then a cover of open flags and every session's full log, oldest first. Characters the PDF fonts lack (Chinese, emoji) print as `?`.
 
 On the sheet, each rat's row has R, A and **%** over all odors, then R and A per odor under its well, as in
 **Performance**. A rat that ran twice in a session has both runs added up and noted `2 runs pooled`; a false
 start is noted, never counted. **†** in a box marks an A under the cohort's minimum. A note about one rat goes
-in its row, session notes on the lines at the foot. The weight row is the page's latest weigh-in day.
+in its row, session notes on the lines at the foot, each starting with its block's day. The weight row is the
+week's latest weigh-in day.
 Anything the app was not told (weights never entered, a recovered run's box) is left blank to write in.
 
 ## Updating Ephymeris

@@ -27,10 +27,11 @@ import type {
 import { boxText, changeParts, unknownParams, unknownParamsNote } from "./changes";
 import { elapsedSeconds, formatDuration, formatOffset, longDate, shortTime, wallClock } from "./clock";
 import { formatDelta, formatGrams, formatShare, readWeight } from "./health";
-import { oldestFirst } from "./pages";
+import { firstMonday, oldestFirst } from "./pages";
 import { GRADE_LABEL, sessionVerdicts } from "./signal";
 import type { LogbookEntry } from "./store";
 import type { NoteScope, NoteTag, SessionNote } from "./types";
+import { WORKDAYS, mondayOf, weekDays, weekNumber, weekSpan, weekday } from "./weeks";
 
 export const TAG_LABEL: Record<NoteTag, string> = {
   observation: "Observation",
@@ -388,9 +389,11 @@ export function buildCohort(
 /**
  * The lab's paper log sheet, filled in (`DATA.md#the-log-sheet`): the binder
  * page a printed log opens with, laid out like the hand-filled black-and-white
- * sheet so the two file side by side. A cohort's sessions fill it in order,
- * a block per session and a row per rat, so a session always lands on the same
- * page and the same block however often it is printed.
+ * sheet so the two file side by side. A sheet is one real week: a block per
+ * working day, Monday to Friday, and a row per rat. A day nothing ran on keeps
+ * its block, dated and blank; a day's second session and a weekend session get
+ * blocks of their own. So a session always lands on its week's sheet and its
+ * day's block however often it is printed.
  *
  * Every odor, code and well comes from the runs (`conditionColumns`), never
  * from the template: a two-odor session prints two columns, a task that
@@ -428,10 +431,25 @@ export interface SheetBlock {
   rows: SheetRow[];
 }
 
+/** One block's place on a sheet: a day of the week, filled in or left to write in. */
+export interface SheetSlot {
+  /** The block's tab: `Mon`, `Mon 2` for a day's second session, "" for a spare block. */
+  tab: string;
+  /** The day the block is for, printed even when blank; "" for a spare or an undated session. */
+  date: string;
+  block: SheetBlock | null;
+}
+
 export interface SheetPage {
-  /** This page's place in the cohort's sheets, from 1. */
-  page: number;
-  pages: number;
+  /** Unique within an export: the week's Monday and the sheet's place in it. */
+  key: string;
+  /** Counted from the cohort's first week (`weekNumber`); null for undated sessions. */
+  week: number | null;
+  /** `30 Nov – 4 Dec 2026`, Monday to Friday. */
+  span: string;
+  /** This sheet's place in its week, from 1: a week takes more than one only when its blocks outnumber a page's. */
+  part: number;
+  parts: number;
   title: string;
   cohort: string;
   sessions: string;
@@ -442,8 +460,8 @@ export interface SheetPage {
   weighedOn: string;
   /** Grams per rat on `weighedOn`, "" where the rat was not weighed. */
   weights: string[];
-  /** `SHEET.sessions(rats)` long: a block per session, null for a block still to come. */
-  blocks: Array<SheetBlock | null>;
+  /** `SHEET.sessions(rats)` long: the week's days in order, then spare blocks. */
+  blocks: SheetSlot[];
   /** Session and box notes, one per ruled line, the last saying what did not fit. */
   notes: string[];
   minCounted: number | null;
@@ -632,13 +650,16 @@ function sheetWeights(
   };
 }
 
-function sheetNotes(sessions: Array<SessionListItem | null>, entry: LogbookEntry, names: Map<string, string>): string[] {
-  const lines = sessions.flatMap((session, index) =>
+function sheetNotes(slots: WeekSlot[], entry: LogbookEntry, names: Map<string, string>): string[] {
+  const lines = slots.flatMap(({ tab, session }) =>
     session
       ? noteRows(
           (entry.notesBySession.get(session.id) ?? []).filter((note) => note.scope.kind !== "animal"),
           names,
-        ).map((note) => `S${index + 1} ${note.offset === "—" ? note.time : note.offset} ${note.scope}: ${note.body}`)
+        ).map(
+          (note) =>
+            `${tab || `${session.prefixName}_${session.sessionNumber}`} ${note.offset === "—" ? note.time : note.offset} ${note.scope}: ${note.body}`,
+        )
       : [],
   );
   if (lines.length <= SHEET.noteRows) return lines;
@@ -646,10 +667,51 @@ function sheetNotes(sessions: Array<SessionListItem | null>, entry: LogbookEntry
   return [...kept, `+ ${lines.length - kept.length} more notes in the full log that follows`];
 }
 
+interface WeekSlot {
+  tab: string;
+  date: string;
+  session: SessionListItem | null;
+}
+
+interface SheetWeek {
+  /** The Monday that starts it; null for the sessions with no readable date. */
+  monday: string | null;
+  slots: WeekSlot[];
+}
+
 /**
- * Every page of the cohort's log sheet, oldest session first; or, given a
- * session, just the page it falls on — the page that replaces the one in the
- * binder.
+ * The cohort's weeks that have sessions, in calendar order, each as its
+ * blocks: every working day, each day's sessions in page order, a weekend
+ * day only if something ran on it. Undated sessions come last, a block each.
+ */
+function sheetWeeks(sessions: readonly SessionListItem[]): SheetWeek[] {
+  const ordered = oldestFirst(sessions);
+  const byDay = new Map<string, SessionListItem[]>();
+  const undated: SessionListItem[] = [];
+  for (const session of ordered) {
+    if (mondayOf(session.date) === null) undated.push(session);
+    else byDay.set(session.date, [...(byDay.get(session.date) ?? []), session]);
+  }
+  const mondays = [...new Set([...byDay.keys()].map((date) => mondayOf(date)!))].sort();
+  const weeks: SheetWeek[] = mondays.map((monday) => ({
+    monday,
+    slots: weekDays(monday).flatMap((date, index): WeekSlot[] => {
+      const day = byDay.get(date) ?? [];
+      const tab = weekday(date);
+      if (day.length === 0) return index < WORKDAYS ? [{ tab, date, session: null }] : [];
+      return day.map((session, k) => ({ tab: day.length > 1 ? `${tab} ${k + 1}` : tab, date, session }));
+    }),
+  }));
+  if (undated.length > 0) {
+    weeks.push({ monday: null, slots: undated.map((session) => ({ tab: "", date: "", session })) });
+  }
+  return weeks;
+}
+
+/**
+ * The cohort's log sheet, a sheet per week that has sessions, oldest first;
+ * or, given a session, just its week's — the sheet that replaces the one in
+ * the binder.
  */
 export function buildSheets(
   cohortName: string,
@@ -660,39 +722,84 @@ export function buildSheets(
 ): SheetPage[] {
   const rats = sheetRats(entry, summary, names);
   const perPage = SHEET.sessions(rats.length);
-  const ordered = oldestFirst(entry.sessions);
-  const pages = Math.max(1, Math.ceil(ordered.length / perPage));
+  const first = firstMonday(entry.sessions);
   const sheets: SheetPage[] = [];
-  for (let page = 0; page < pages; page++) {
-    const sessions = Array.from({ length: perPage }, (_, i) => ordered[page * perPage + i] ?? null);
-    if (onlySessionId !== null && !sessions.some((s) => s?.id === onlySessionId)) continue;
-    const filled = sessions.filter((s): s is SessionListItem => s !== null);
-    const counted = summary ? filled.flatMap((s) => sessionRunsOf(summary, s.id)) : [];
-    const columns = conditionColumns(counted, summary?.profileGroups ?? []);
-    const first = filled[0];
-    const last = filled[filled.length - 1];
-    sheets.push({
-      page: page + 1,
-      pages,
-      title: [...new Set(filled.map((s) => s.prefixName))].join(" / ") || "Session log",
-      cohort: cohortName,
-      sessions:
-        first && last
-          ? first === last
-            ? `${first.prefixName}_${first.sessionNumber}`
-            : `${first.prefixName}_${first.sessionNumber} – ${last.prefixName}_${last.sessionNumber}`
-          : "",
-      odors: sheetOdorNames(columns).map((name, i) => ({
-        name,
-        code: columns[i]!.triggerCode === null ? "" : String(columns[i]!.triggerCode),
-      })),
-      wells: wellGroups(columns)?.map(({ label, span, side }) => ({ label, span, side })) ?? null,
-      rats: rats.map((rat) => rat.name),
-      ...sheetWeights(entry, rats, filled.map((s) => s.date)),
-      blocks: sessions.map((s) => s && sheetBlock(s, entry, summary, rats, columns)),
-      notes: sheetNotes(sessions, entry, names),
-      minCounted: summary?.minCountedTrials ?? null,
-    });
+  for (const week of sheetWeeks(entry.sessions)) {
+    if (onlySessionId !== null && !week.slots.some((slot) => slot.session?.id === onlySessionId)) continue;
+    const parts = Math.max(1, Math.ceil(week.slots.length / perPage));
+    for (let part = 0; part < parts; part++) {
+      const slots: WeekSlot[] = Array.from(
+        { length: perPage },
+        (_, i) => week.slots[part * perPage + i] ?? { tab: "", date: "", session: null },
+      );
+      const filled = slots.flatMap((slot) => (slot.session ? [slot.session] : []));
+      const counted = summary ? filled.flatMap((s) => sessionRunsOf(summary, s.id)) : [];
+      const columns = conditionColumns(counted, summary?.profileGroups ?? []);
+      const head = filled[0];
+      const tail = filled[filled.length - 1];
+      sheets.push({
+        key: `${week.monday ?? "undated"}:${part + 1}`,
+        week: week.monday && first ? weekNumber(first, week.monday) : null,
+        span: week.monday ? weekSpan(week.monday) : "Undated",
+        part: part + 1,
+        parts,
+        title: [...new Set(filled.map((s) => s.prefixName))].join(" / ") || "Session log",
+        cohort: cohortName,
+        sessions:
+          head && tail
+            ? head === tail
+              ? `${head.prefixName}_${head.sessionNumber}`
+              : `${head.prefixName}_${head.sessionNumber} – ${tail.prefixName}_${tail.sessionNumber}`
+            : "",
+        odors: sheetOdorNames(columns).map((name, i) => ({
+          name,
+          code: columns[i]!.triggerCode === null ? "" : String(columns[i]!.triggerCode),
+        })),
+        wells: wellGroups(columns)?.map(({ label, span, side }) => ({ label, span, side })) ?? null,
+        rats: rats.map((rat) => rat.name),
+        // A weigh-in on a day nothing ran still belongs to its week.
+        ...sheetWeights(entry, rats, week.monday ? weekDays(week.monday) : filled.map((s) => s.date)),
+        blocks: slots.map((slot) => ({
+          tab: slot.tab,
+          date: slot.date,
+          block: slot.session && sheetBlock(slot.session, entry, summary, rats, columns),
+        })),
+        notes: sheetNotes(slots, entry, names),
+        minCounted: summary?.minCountedTrials ?? null,
+      });
+    }
   }
   return forPrint(sheets);
+}
+
+/** A week of the log, as the Week PDF prints it: its sheet, then each of its sessions' full logs. */
+export interface DocWeek {
+  /** The Monday that starts it, or the one session's date when that cannot be read. */
+  monday: string;
+  span: string;
+  sessions: DocSession[];
+  sheets: SheetPage[];
+}
+
+/** The week `sessionId` ran in: every session of that Monday-to-Sunday week, oldest first. */
+export function buildWeek(
+  cohortName: string,
+  entry: LogbookEntry,
+  summary: AnalyticsSummary | null,
+  names: Map<string, string>,
+  sessionId: string,
+  now: Date,
+): DocWeek | null {
+  const session = entry.sessions.find((s) => s.id === sessionId);
+  if (!session) return null;
+  const monday = mondayOf(session.date);
+  const sessions = monday
+    ? oldestFirst(entry.sessions).filter((s) => mondayOf(s.date) === monday)
+    : [session];
+  return {
+    monday: monday ?? session.date,
+    span: printable(monday ? weekSpan(monday) : session.date),
+    sessions: sessions.map((s) => buildSession(s, entry, summary, names, now)),
+    sheets: buildSheets(cohortName, entry, summary, names, sessionId),
+  };
 }

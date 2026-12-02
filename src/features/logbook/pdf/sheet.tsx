@@ -7,6 +7,9 @@
  * it. A thin count is said twice, by its dagger and its box, so it survives a
  * copy that drops either. The black well and session tabs always carry their
  * meaning in words too.
+ *
+ * A sheet is one week (`buildSheets`): each block's tab names its day, and a
+ * day nothing ran on keeps its block, dated, to write in or leave blank.
  */
 
 import { Line, Page, Rect, Svg, Text, View } from "@react-pdf/renderer";
@@ -192,7 +195,7 @@ function thinBoxes(sheet: SheetPage, ow: number, rh: number, yz: number, rats: n
     boxes.push(
       <Rect key={`thin${boxes.length}`} x={x + 1.2} y={y + 1.2} width={w - 2.4} height={rh - 2.4} stroke={INK} strokeWidth={0.6} fill="none" />,
     );
-  sheet.blocks.forEach((block, b) => {
+  sheet.blocks.forEach(({ block }, b) => {
     if (!block) return;
     const ya = yz + SHEET.headerRows * rh + b * (rats + 1) * rh + rh;
     block.rows.forEach((row, r) => {
@@ -229,16 +232,22 @@ function Header({ sheet, exportedAt }: { sheet: SheetPage; exportedAt: string })
         {sheet.title}
       </Box>
       <Box x={3} y={24} w={fx - 12} h={11} size={7} align="left">
-        Odor-task log • rewarded / administered per odor, per rat
+        Odor-task log{sheet.sessions ? ` • ${sheet.sessions}` : ""} • rewarded / administered per odor, per rat
       </Box>
       <Field x={fx} y={4} w={0.24 * PW} label="Cohort" value={sheet.cohort} />
-      <Field x={fx + 0.26 * PW} y={4} w={PW - fx - 0.26 * PW - 3} label="Page" value={`${sheet.page} of ${sheet.pages}`} />
-      <Field x={fx} y={21} w={PW - fx - 3} label="Sessions" value={sheet.sessions} />
+      <Field x={fx + 0.26 * PW} y={4} w={PW - fx - 0.26 * PW - 3} label="Week" value={weekValue(sheet)} />
+      <Field x={fx} y={21} w={PW - fx - 3} label="Dates" value={sheet.span} />
       <Box x={fx} y={-1} w={PW - fx - 3} h={6} size={4.8} align="right">
         Filled in by Ephymeris {exportedAt}
       </Box>
     </>
   );
+}
+
+/** `3`, or `3 (2 of 2)` for a week that runs onto a second sheet. */
+function weekValue(sheet: SheetPage): string {
+  const number = sheet.week === null ? "—" : String(sheet.week);
+  return sheet.parts > 1 ? `${number} (${sheet.part} of ${sheet.parts})` : number;
 }
 
 /** A label and its value standing on a ruled line, as the template's fields do. */
@@ -377,18 +386,23 @@ function Blocks({ sheet }: { sheet: SheetPage }) {
   const { rats, ow, rh, yz } = geometry(sheet);
   return (
     <>
-      {sheet.blocks.map((block, b) => {
+      {sheet.blocks.map(({ tab, date, block }, b) => {
         const yb = yz + SHEET.headerRows * rh + b * (rats + 1) * rh;
         return (
           <View key={b}>
-            <Box x={0} y={yb} w={U} h={rh} size={8} bold color={WHITE}>
-              S{b + 1}
+            <Box x={0} y={yb} w={U} h={rh} size={fitted(tab, U, 8)} bold color={WHITE}>
+              {tab}
             </Box>
             {BLOCK_FIELDS.map((field) => (
               <View key={field.key}>
                 <Box x={field.at * U} y={yb} w={(field.to - field.at) * U} h={6.5} size={5.5} align="left" bottom>
                   {field.label}
                 </Box>
+                {!block && field.key === "date" && date && (
+                  <Box x={field.at * U} y={yb + rh * 0.35} w={(field.to - field.at) * U} h={rh * 0.65} size={7.5} bold>
+                    {date}
+                  </Box>
+                )}
                 {block && (
                   <Box
                     x={field.at * U + (field.key === "note" ? 40 : 0)}

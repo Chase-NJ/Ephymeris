@@ -31,6 +31,8 @@ import {
   oldestFirst,
   spreadOrder,
   turn,
+  weekOf,
+  weekTurn,
 } from "./pages";
 import { springPanel } from "@/lib/motion";
 import { useSidecar } from "@/lib/ws/context";
@@ -50,7 +52,8 @@ const RIFFLE_MS = 130;
  * measured on the right.
  *
  * The keyboard is first-class because a notebook is used with hands full:
- * ← and → turn the page from anywhere, PgUp / PgDn jump a month, Home opens
+ * ← and → turn the page from anywhere, [ and ] jump a week, PgUp / PgDn a
+ * month, Home opens
  * the contents and End the latest day, `n` puts the pen on the next note and
  * `w` on the first weight.
  *
@@ -179,6 +182,10 @@ export function Log() {
         case "ArrowRight":
         case "j":
           return go(turn(order, here, 1));
+        case "[":
+          return go(weekTurn(sessions, here, -1));
+        case "]":
+          return go(weekTurn(sessions, here, 1));
         case "PageUp":
           return go(monthTurn(months, here, -1));
         case "PageDown":
@@ -198,7 +205,7 @@ export function Log() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [order, months, latestId, store]);
+  }, [order, months, sessions, latestId, store]);
 
   // The weights table asks the facing page to start a health note.
   const [request, setRequest] = useState<(ComposeRequest & { sessionId: string }) | null>(null);
@@ -295,14 +302,15 @@ export function Log() {
           </>
         );
       }
+      const week = session ? weekOf(months, id) : null;
       return (
         <>
           <span className="truncate">{session ? longDate(session.date) : "Contents"}</span>
-          <span>Logbook</span>
+          <span>{week?.number ? `Week ${week.number} · ${week.span}` : "Logbook"}</span>
         </>
       );
     },
-    [byId, cohortName],
+    [byId, cohortName, months],
   );
   const folio = useCallback((id: string, side: Side) => folios(order, id)[side], [order]);
 
@@ -315,10 +323,10 @@ export function Log() {
         index === 0 || months[index - 1]!.year !== month.year
           ? `${month.short} ’${String(month.year).slice(2)}`
           : month.short,
-      target: month.rows[0]!.id,
+      target: month.ids[0]!,
       current: month.key === here,
       month: Number(month.key.slice(5, 7)) - 1 || 0,
-      title: `${month.label}: ${month.rows.length} session${month.rows.length === 1 ? "" : "s"}`,
+      title: `${month.label}: ${month.ids.length} session${month.ids.length === 1 ? "" : "s"}`,
     }));
   }, [months, currentId]);
 
@@ -491,7 +499,7 @@ export function Log() {
 
               <p className="flex shrink-0 items-center justify-center gap-2 px-6 pt-2 pb-3 font-mono text-[10px] text-static/80">
                 <Keyboard size={12} strokeWidth={1.75} aria-hidden />
-                ← → turn · PgUp / PgDn month · Home contents · End latest · n note · w weigh
+                ← → turn · [ ] week · PgUp / PgDn month · Home contents · End latest · n note · w weigh
                 <span aria-hidden>·</span>
                 <span>
                   {sessions.length} session{sessions.length === 1 ? "" : "s"}, {noteCount} note

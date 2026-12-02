@@ -12,9 +12,9 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
-import { CohortLogbookDocument } from "./pdf/documents";
+import { CohortLogbookDocument, WeekLogDocument } from "./pdf/documents";
 
-import { forPrint, SHEET, type DocCohort, type DocSession, type SheetPage } from "./document";
+import { forPrint, SHEET, type DocCohort, type DocSession, type DocWeek, type SheetPage } from "./document";
 
 function session(n: number): DocSession {
   const cell = { counts: "42/60", rate: "70%", thin: false };
@@ -61,13 +61,16 @@ function session(n: number): DocSession {
 }
 
 /** An eight-odor sheet, every block full, every count thin — the densest page. */
-function sheet(page: number, pages: number): SheetPage {
+function sheet(week: number): SheetPage {
   const odors = ["Sandal", "Vanilla", "Pine", "Anise", "Orange", "Patch", "Apple", "Lemon"];
   const rats = [1, 2, 3, 4, 5, 6].map((i) => `remy${i}`);
   const count = { rewarded: "12", administered: "9", thin: true };
   return {
-    page,
-    pages,
+    key: `w${week}:1`,
+    week,
+    span: "28 Sept – 2 Oct 2026",
+    part: 1,
+    parts: 1,
     title: "8O-Bdisc",
     cohort: "Batch A",
     sessions: "8O-Bdisc_1 – 8O-Bdisc_5",
@@ -80,20 +83,24 @@ function sheet(page: number, pages: number): SheetPage {
     weighedOn: "2026-10-02",
     weights: rats.map(() => "312.4"),
     blocks: Array.from({ length: SHEET.sessions(rats.length) }, (_, b) => ({
-      sessionId: `s${b}`,
-      number: String(b + 1),
+      tab: ["Mon", "Tue", "Wed", "Thu 1", "Thu 2"][b] ?? "",
       date: "2026-10-02",
-      start: "09:00",
-      end: "~10:00",
-      boxes: "1–6",
-      note: "CJ · a summary long enough to run out of its field and be cut off with an ellipsis",
-      rows: rats.map(() => ({
-        total: { ...count, percent: "100" },
-        odors: odors.map(() => count),
-        note: "2 runs pooled; false start set aside; a long animal note that will not fit",
-      })),
+      block: {
+        sessionId: `s${b}`,
+        number: String(b + 1),
+        date: "2026-10-02",
+        start: "09:00",
+        end: "~10:00",
+        boxes: "1–6",
+        note: "CJ · a summary long enough to run out of its field and be cut off with an ellipsis",
+        rows: rats.map(() => ({
+          total: { ...count, percent: "100" },
+          odors: odors.map(() => count),
+          note: "2 runs pooled; false start set aside; a long animal note that will not fit",
+        })),
+      },
     })),
-    notes: ["S1 T+08:00 Box 2: Beam flickers", "S2 09:10:00 Session: swapped the pine vial"],
+    notes: ["Mon T+08:00 Box 2: Beam flickers", "Thu 2 09:10:00 Session: swapped the pine vial"],
     minCounted: 10,
   };
 }
@@ -107,10 +114,24 @@ describe("the logbook PDF", () => {
       sessions: Array.from({ length: 40 }, (_, i) => session(i + 1)),
       noteCount: 40,
       openFlags: [{ body: "Box 2 beam", tag: "Hardware", scope: "Box 2", from: "2O-Bdisc_40" }],
-      sheets: Array.from({ length: 8 }, (_, i) => sheet(i + 1, 8)),
+      sheets: Array.from({ length: 8 }, (_, i) => sheet(i + 1)),
     });
     const pdf = await renderToBuffer(createElement(CohortLogbookDocument, { cohort }) as never);
     const pages = (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
     expect(pages).toBeGreaterThan(15 + 8);
+  }, 60_000);
+
+  it("renders a week: its sheet, then each session's full log", async () => {
+    const week: DocWeek = forPrint({
+      monday: "2026-09-28",
+      span: "28 Sept – 2 Oct 2026",
+      sessions: [session(1), session(2), session(3)],
+      sheets: [sheet(1)],
+    });
+    const pdf = await renderToBuffer(
+      createElement(WeekLogDocument, { week, cohortName: "Batch A", exportedAt: "06/10/2026, 22:00:00" }) as never,
+    );
+    const pages = (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
+    expect(pages).toBeGreaterThan(2);
   }, 60_000);
 });

@@ -5,14 +5,15 @@ import { Button } from "@/components/common/controls";
 import { useAnalyticsStore } from "@/features/analytics/context";
 import { SAVE_STEPS, trackExport } from "@/lib/exports/jobs";
 import type { SessionListItem } from "@/features/analytics/types";
-import { buildCohort, buildSession, buildSheets } from "./document";
+import { buildCohort, buildWeek } from "./document";
+import { mondayOf } from "./weeks";
 import type { LogbookEntry } from "./store";
 import { useSidecar } from "@/lib/ws/context";
 
 /**
- * Save the log as a PDF (`USER-GUIDE.md#saving-the-log-as-a-pdf`): the
- * session on screen, or the cohort's whole logbook, each opening with the
- * filled-in log sheet. The performance table
+ * Save the log as a PDF (`USER-GUIDE.md#saving-the-log-as-a-pdf`): the week
+ * the session on screen ran in, Monday to Friday, or the cohort's whole
+ * logbook, each opening with the filled-in log sheet, a sheet per week. The performance table
  * needs the Analytics summary, so it is fetched first — usually already
  * cached, because the Log has been showing it. Progress, the saved file and
  * any failure are on the export card (`ARCHITECTURE.md#export-progress`).
@@ -35,15 +36,21 @@ export function LogExport({
 }) {
   const { client } = useSidecar();
   const analytics = useAnalyticsStore();
-  const [busy, setBusy] = useState<"session" | "cohort" | null>(null);
+  const [busy, setBusy] = useState<"week" | "cohort" | null>(null);
 
-  async function run(kind: "session" | "cohort") {
+  async function run(kind: "week" | "cohort") {
     setBusy(kind);
-    const sessions = kind === "session" ? 1 : entry.sessions.length;
+    const monday = session ? mondayOf(session.date) : null;
+    const sessions =
+      kind === "week"
+        ? monday
+          ? entry.sessions.filter((s) => mondayOf(s.date) === monday).length
+          : 1
+        : entry.sessions.length;
     const laying = `Laying out ${sessions} session${sessions === 1 ? "" : "s"}`;
     try {
       await trackExport(
-        kind === "session" ? "Session PDF" : "Logbook PDF",
+        kind === "week" ? "Week PDF" : "Logbook PDF",
         "pdf",
         [READING, LOADING, laying, ...SAVE_STEPS],
         async (tracker) => {
@@ -54,15 +61,12 @@ export function LogExport({
           tracker.step(LOADING);
           const pdf = await import("./pdf/export");
           tracker.step(laying);
-          return kind === "session" && session
-            ? pdf.exportSessionPdf(
-                buildSession(session, entry, summary, names, now),
-                buildSheets(cohortName, entry, summary, names, session.id),
-                cohortName,
-                exportedAt,
-                tracker,
-              )
-            : pdf.exportCohortPdf(buildCohort(cohortName, entry, summary, names, now), tracker);
+          if (kind === "cohort") {
+            return pdf.exportCohortPdf(buildCohort(cohortName, entry, summary, names, now), tracker);
+          }
+          const week = session && buildWeek(cohortName, entry, summary, names, session.id, now);
+          if (!week) throw new Error("The open session is no longer in this notebook.");
+          return pdf.exportWeekPdf(week, cohortName, exportedAt, tracker);
         },
       );
     } catch {
@@ -78,11 +82,11 @@ export function LogExport({
         <Button
           variant="outline"
           disabled={busy !== null || !session}
-          onClick={() => void run("session")}
-          title="Save the selected session's log as a PDF"
+          onClick={() => void run("week")}
+          title="Save the open session's week, Monday to Friday, as a PDF: its log sheet, then each session's full log"
         >
           <FileDown size={13} strokeWidth={1.75} />
-          Session PDF
+          Week PDF
         </Button>
         <Button
           variant="outline"

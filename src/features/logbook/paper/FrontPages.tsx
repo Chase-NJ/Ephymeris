@@ -162,8 +162,9 @@ export const TitlePage = memo(function TitlePage({
 });
 
 /**
- * The contents: every session under its month, a dotted leader out to its
- * page. What each line carries besides the day is what a reader scans a
+ * The contents: every session under its month, its week and its day, a dotted
+ * leader out to its page. A working day nothing ran on is a faint empty line,
+ * as its block is blank on the printed week. What each line carries besides the day is what a reader scans a
  * notebook for: how much was written, whether anything is still flagged, and
  * how much the electrodes gave.
  */
@@ -204,53 +205,75 @@ export const ContentsPage = memo(function ContentsPage({
       {months.map((month) => (
         <section key={month.key} className="mt-5">
           <h3 className="mb-1 text-[16.5px] font-bold">{month.label}</h3>
-          <ol>
-            {month.rows.map((row) => {
-              const notes = entry.notesBySession.get(row.id)?.length ?? 0;
-              const signal = totals.get(row.id);
-              return (
-                <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(row.id)}
-                    className="group flex w-full items-baseline rounded-[2px] py-[2.5px] text-left text-[14.5px] hover:bg-paper-shade"
-                  >
-                    <span className="w-[26px] shrink-0 text-right">{row.day}</span>
-                    <span className="ml-1.5 w-[32px] shrink-0 text-[13px] text-ink-faint">
-                      {row.weekday}
-                    </span>
-                    <span className="truncate group-hover:text-ink-blue" data-selectable>
-                      {row.title}
-                    </span>
-                    {row.id === latestId && (
-                      <span className="smallcaps ml-2 shrink-0 text-[10.5px] text-ink-blue">
-                        latest
-                      </span>
-                    )}
-                    <RowStatus status={row.status} recovered={row.recovered} />
-                    <span aria-hidden className="leader" />
-                    <span className="flex shrink-0 items-baseline gap-2.5 text-[13px] text-ink-soft">
-                      {signal && (
-                        <span
-                          className="text-ink-plum"
-                          title={`${signal.unitLike} of ${signal.total} recorded sites unit-like`}
-                        >
-                          {signal.unitLike}/{signal.total} sites
-                        </span>
-                      )}
-                      {notes > 0 && <span>{plural(notes, "note")}</span>}
-                      {flagged.has(row.id) && (
-                        <span className="text-ink-red" title="Has an open carry-forward flag">
-                          ⚑
-                        </span>
-                      )}
-                    </span>
-                    <span className="ml-2.5 w-[30px] shrink-0 text-right">{row.page}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          {month.weeks.map((week) => (
+            <div key={week.key} className="mt-2 first:mt-0">
+              <h4 className="smallcaps border-b border-paper-shade pb-0.5 text-[11.5px] text-ink-soft">
+                {week.number === null ? week.span : `Week ${week.number} · ${week.span}`}
+              </h4>
+              <ol>
+                {week.days.map((day) =>
+                  day.rows.length === 0 ? (
+                    <li
+                      key={day.date}
+                      className="flex items-baseline py-[2.5px] text-[14.5px] text-ink-faint"
+                      title="Nothing ran this day: its block on the printed sheet is left blank"
+                    >
+                      <span className="w-[26px] shrink-0 text-right">{day.day}</span>
+                      <span className="ml-1.5 w-[32px] shrink-0 text-[13px]">{day.weekday}</span>
+                      <span className="italic">—</span>
+                    </li>
+                  ) : (
+                    day.rows.map((row, index) => {
+                      const notes = entry.notesBySession.get(row.id)?.length ?? 0;
+                      const signal = totals.get(row.id);
+                      return (
+                        <li key={row.id}>
+                          <button
+                            type="button"
+                            onClick={() => onOpen(row.id)}
+                            className="group flex w-full items-baseline rounded-[2px] py-[2.5px] text-left text-[14.5px] hover:bg-paper-shade"
+                          >
+                            {/* A day's later sessions sit under its date, not beside a new one. */}
+                            <span className="w-[26px] shrink-0 text-right">{index === 0 ? day.day : ""}</span>
+                            <span className="ml-1.5 w-[32px] shrink-0 text-[13px] text-ink-faint">
+                              {index === 0 ? day.weekday : ""}
+                            </span>
+                            <span className="truncate group-hover:text-ink-blue" data-selectable>
+                              {row.title}
+                            </span>
+                            {row.id === latestId && (
+                              <span className="smallcaps ml-2 shrink-0 text-[10.5px] text-ink-blue">
+                                latest
+                              </span>
+                            )}
+                            <RowStatus status={row.status} recovered={row.recovered} />
+                            <span aria-hidden className="leader" />
+                            <span className="flex shrink-0 items-baseline gap-2.5 text-[13px] text-ink-soft">
+                              {signal && (
+                                <span
+                                  className="text-ink-plum"
+                                  title={`${signal.unitLike} of ${signal.total} recorded sites unit-like`}
+                                >
+                                  {signal.unitLike}/{signal.total} sites
+                                </span>
+                              )}
+                              {notes > 0 && <span>{plural(notes, "note")}</span>}
+                              {flagged.has(row.id) && (
+                                <span className="text-ink-red" title="Has an open carry-forward flag">
+                                  ⚑
+                                </span>
+                              )}
+                            </span>
+                            <span className="ml-2.5 w-[30px] shrink-0 text-right">{row.page}</span>
+                          </button>
+                        </li>
+                      );
+                    })
+                  ),
+                )}
+              </ol>
+            </div>
+          ))}
         </section>
       ))}
     </article>

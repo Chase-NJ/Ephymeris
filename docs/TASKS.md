@@ -392,6 +392,39 @@ The host sends each `SET` line alone (the Mega's buffer is 64 bytes). `PARAMS <n
 > [!CAUTION]
 > **A bare `START` still starts a board**, on compiled-in defaults, unconfirmed. The app never sends one unconfirmed.
 
+### Loading a setup file
+
+**Load setup file…** on the Boxes step fills a round from a file instead of by hand: each animal's box, task and intended parameter values. Nothing is sent to a board by loading; the round is confirmed and started as above.
+
+```json
+{
+  "format": "ephymeris-setup", "version": 1,
+  "cohort": "The Remy's", "prefix": "8O-Bdisc", "session_number": "33", "date": "2026-12-09",
+  "runs": [
+    {"animal": "remy4", "box": 2, "round": 3, "task": "GRGL 8-Odor HARD",
+     "params": {"num_trials": 1000, "error_delay": 30000},
+     "changes": [{"key": "box", "from": 1, "to": 2, "why": "back to Box 2"}]}
+  ]
+}
+```
+
+`animal` is the roster name, `task` a profile's `taskName`, and `params` the full set keyed by `metadataKey`, as in a run's `.json`. `changes` is shown and never applied. The picker opens in `<cohort data folder>/_claude_daily_plan/proposed/`, a [set-aside folder](DATA.md#set-aside-folders) that is never read as data.
+
+| Rule | Where |
+|---|---|
+| The lowest `round` with an animal that has not run this session is loaded; later rounds wait | `planFromSetupFile` |
+| An override is a declared key whose file value differs from the profile and rig layers, compared once at load | `setupOverrides` |
+| An undeclared key is ignored, and a value of the wrong type is left at the default; both are listed | `setupOverrides` |
+| A number below the field's `min` or above its `max` is left at the default and listed with the bound, as the form would clamp it. The board's own limits live in firmware and are not checked here | `setupOverrides` |
+| An unknown animal, task or box, a task name two sketches share, and two animals on one box leave the row out | `planFromSetupFile` |
+| Another cohort, date, prefix or session number is warned about and loaded | `planFromSetupFile` |
+| Another `format` or `version` is refused | `parseSetupFile` |
+
+The review lists every row and message before **Replace this round's boxes** replaces the draft. The rules are pure, in `src/features/sessions/setupFile.ts`.
+
+> [!NOTE]
+> A file value equal to the default at load is not stored, so if that default changes before the round is confirmed, the box follows the new default. Load the file again after editing a task or its rig defaults.
+
 ### The length cap
 
 > [!CAUTION]

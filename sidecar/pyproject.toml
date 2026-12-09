@@ -74,3 +74,7 @@ include = ["ephymeris_sidecar*"]
 testpaths = ["tests", "ephymeris_sidecar"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+# A test still running after this many seconds gets every thread's stack printed
+# (the test goes on). Without it a hung run says nothing until the CI job's own
+# timeout, and under xdist the log cannot tell which test it was.
+faulthandler_timeout = 300

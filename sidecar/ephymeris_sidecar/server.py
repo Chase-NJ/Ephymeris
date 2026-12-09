@@ -12,9 +12,10 @@ single-purpose channel.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
-import sys
+import os
 import inspect
 import threading
 from typing import Any, Awaitable, Callable, Sequence
@@ -42,6 +43,9 @@ log = logging.getLogger(__name__)
 
 #: How long a freshly-connected client has to authenticate before it is dropped.
 AUTH_TIMEOUT_S = 5.0
+
+#: The pipe the shell holds open for the life of the app, on every platform.
+STDIN_FD = 0
 
 #: A command's arguments, already checked against `protocol/schema.py`.
 Args = dict[str, Any]
@@ -180,19 +184,33 @@ class SidecarServer:
         The shell holds our stdin open for the life of the app. If the shell dies or
         is force-quit, stdin hits EOF and we shut down instead of lingering — a
         stale sidecar would keep serial ports open and lock out the next launch.
+
+        The watch reads the raw descriptor and touches no Python stream, because
+        it is a daemon thread that is usually still parked in its read when the
+        interpreter exits (any shutdown but EOF: SIGTERM, Ctrl+C, or a shell
+        that sends both). `sys.stdin.buffer.read` would hold the buffer's lock
+        through that read, and closing `sys.stdin` at exit waits a second for
+        it, then aborts the process: "Python quit unexpectedly" on a Mac.
+        Logging is left to the loop for the same reason (stderr has a lock too).
+
+        A read that fails counts as EOF (stdin closed abruptly, or never open),
+        and a loop that has already closed needs no telling: the sidecar is
+        exiting regardless.
         """
         loop = asyncio.get_running_loop()
 
         def _watch() -> None:
-            try:
-                while sys.stdin.buffer.read(1):
+            with contextlib.suppress(OSError):
+                while os.read(STDIN_FD, 4096):
                     pass
-            except Exception:  # pragma: no cover - stdin closed abruptly
-                pass
-            log.info("stdin closed; parent process is gone")
-            loop.call_soon_threadsafe(self.request_shutdown)
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(self._parent_gone)
 
         threading.Thread(target=_watch, name="parent-watch", daemon=True).start()
+
+    def _parent_gone(self) -> None:
+        log.info("stdin closed; parent process is gone")
+        self.request_shutdown()
 
     # --- connection handling ---------------------------------------------
 

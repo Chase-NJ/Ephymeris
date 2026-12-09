@@ -7,7 +7,7 @@ tasks and firmware: [TASKS.md](TASKS.md); files, database and analytics: [DATA.m
 ## Contents
 
 - [Overview](#overview)
-- [Process lifecycle](#process-lifecycle): [Startup handshake](#startup-handshake), [Which sidecar runs](#which-sidecar-runs), [The Electron shell](#the-electron-shell), [Updates](#updates)
+- [Process lifecycle](#process-lifecycle): [Startup handshake](#startup-handshake), [Quitting](#quitting), [Which sidecar runs](#which-sidecar-runs), [The Electron shell](#the-electron-shell), [Updates](#updates)
 - [Wire protocol](#wire-protocol): [Dispatch](#dispatch), [Replay on connect](#replay-on-connect), [Invariants](#invariants)
 - [Settings](#settings): [Settings keys](#settings-keys)
 - [Boxes and boards](#boxes-and-boards): [Box bindings](#box-bindings), [Board discovery](#board-discovery), [Handshake test](#handshake-test)
@@ -90,6 +90,22 @@ With no shell (a browser dev preview), `src/lib/ws/client.ts` reads the endpoint
 > and the shell kills it on exit; an orphan would hold the serial ports. **Nothing auto-respawns**: a new
 > sidecar would lack the old one's ports and session state, so the operator restarts the app.
 
+### Quitting
+
+Quitting closes the sidecar's stdin and holds the quit (`will-quit`) until the sidecar has run its own
+shutdown, which closes the ports and the database and stops the `arduino-cli` daemon (`Sidecar.stop`). After
+`SIDECAR_STOP_GRACE_MS` it is killed with SIGKILL, since on macOS and Linux it answers SIGTERM by starting the
+same shutdown. Stdin EOF is the signal on every platform because a kill is `TerminateProcess` on Windows, which
+skips that shutdown. The windows are already closed, so nothing shows the wait. `Sidecar.shutdown` (EOF and
+SIGTERM at once) is only the backstop for a shell that exits without quitting.
+
+> [!WARNING]
+> **The parent watch never reads through `sys.stdin`.** It is a daemon thread, still parked in its read
+> whenever the sidecar ends for any reason but EOF (SIGTERM, Ctrl+C). Reading through `sys.stdin.buffer`
+> holds that buffer's lock, and the interpreter's exit, closing `sys.stdin`, then aborts on it: SIGABRT,
+> "Python quit unexpectedly" on a Mac. It reads fd 0 with `os.read` and leaves its log line to the event
+> loop (`tests/test_parent_watch.py`).
+
 ### Which sidecar runs
 
 `EPHYMERIS_SIDECAR_PYTHON` wins; otherwise a dev build prefers `sidecar/.venv` and an installed one the frozen
@@ -109,7 +125,7 @@ The shell is Electron, written in TypeScript ([ADR 0006](adr/DECISIONS.md#0006-t
 
 | File | Does |
 |---|---|
-| `main.ts` | Starts everything; kills the sidecar on `will-quit` |
+| `main.ts` | Starts everything; holds the quit until the sidecar has [stopped](#quitting) |
 | `sidecar.ts`, `launch.ts`, `handshake.ts` | Start, supervise and stop the sidecar; read its handshake |
 | `window.ts`, `geometry.ts` | The frameless main window, the app's only one |
 | `ipc.ts`, `bridge.ts`, `preload.cts` | One IPC channel per `Shell` method, exposed as `window.ephymeris` |

@@ -128,6 +128,38 @@ describe("planFromSetupFile", () => {
     expect(problems(p)).toEqual(["remy1: not a value its field takes, so left at the default: num_trials."]);
   });
 
+  it("leaves a number outside the field's min and max at the default and says the bounds", () => {
+    const bounded = {
+      ...profiles,
+      [HARD]: {
+        ...profiles[HARD]!,
+        config: profiles[HARD]!.config.map((f) =>
+          f.metadataKey === "correction_right" ? { ...f, min: 0, max: 10 } : f,
+        ),
+      },
+    };
+    const planWith = (value: number) =>
+      planFromSetupFile(
+        file([run("remy1", 1, 1, "GRGL 8-Odor HARD", { correction_right: value })]),
+        animals,
+        bounded,
+        {},
+        new Set(),
+        expected,
+      );
+    for (const [value, bound] of [
+      [50, "above its maximum 10"],
+      [-1, "below its minimum 0"],
+    ] as const) {
+      const p = planWith(value);
+      expect(p.rows[0]?.mapping.overrides).toEqual({});
+      expect(problems(p)).toEqual([
+        `remy1: beyond its field's range, so left at the default: correction_right ${value} is ${bound}.`,
+      ]);
+    }
+    expect(planWith(10).rows[0]?.mapping.overrides).toEqual({ correction_right: 10 });
+  });
+
   it("loads the lowest round with an animal still to run", () => {
     const setup = file([
       run("remy1", 1, 1, "GRGL 8-Odor EZ"),

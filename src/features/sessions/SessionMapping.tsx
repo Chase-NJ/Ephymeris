@@ -267,26 +267,34 @@ export function SessionMapping() {
   // A setup file, read and waiting in its review (`TASKS.md#loading-a-setup-file`).
   const [setupFile, setSetupFile] = useState<LoadedSetupFile | null>(null);
 
+  // Once the walk starts the mapping is the sidecar's to hold, so a file still
+  // waiting is dropped rather than shown over it.
+  useEffect(() => {
+    if (phase !== "review") setSetupFile(null);
+  }, [phase]);
+
   async function pickSetupFile() {
-    if (!cohort || ranAnimalIds === null) return;
+    if (!cohort || ranAnimalIds === null || busy) return;
     setError(null);
+    setBusy(true);
     try {
-      setSetupFile(
-        await loadSetupFile(client, {
-          cohort,
-          session,
-          sketchPaths: sketches.map((s) => s.path),
-          taskDefaults: settings.taskDefaults,
-          ranAnimalIds,
-        }),
-      );
+      const loaded = await loadSetupFile(client, {
+        cohort,
+        session,
+        sketchPaths: sketches.map((s) => s.path),
+        taskDefaults: settings.taskDefaults,
+        ranAnimalIds,
+      });
+      setSetupFile(loaded);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   }
 
   function applySetupFile() {
-    if (!setupFile) return;
+    if (!setupFile || phase !== "review") return;
     const loaded = setupMappings(setupFile.plan);
     setMappings(loaded);
     if (loaded[0]) setSelectedBox(loaded[0].box);
@@ -650,7 +658,7 @@ export function SessionMapping() {
       >
         <section className="pointer-events-auto mx-auto max-w-6xl px-8 py-8">
           <SetupFileReview
-            loaded={setupFile}
+            loaded={phase === "review" ? setupFile : null}
             onApply={applySetupFile}
             onClose={() => setSetupFile(null)}
           />

@@ -415,6 +415,7 @@ The host sends each `SET` line alone (the Mega's buffer is 64 bytes). `PARAMS <n
 | The lowest `round` with an animal that has not run this session is loaded; later rounds wait | `planFromSetupFile` |
 | An override is a declared key whose file value differs from the profile and rig layers, compared once at load | `setupOverrides` |
 | An undeclared key is ignored, and a value of the wrong type is left at the default; both are listed | `setupOverrides` |
+| A number below the field's `min` or above its `max` is left at the default and listed with the bound, as the form would clamp it. The board's own limits live in firmware and are not checked here | `setupOverrides` |
 | An unknown animal, task or box, a task name two sketches share, and two animals on one box leave the row out | `planFromSetupFile` |
 | Another cohort, date, prefix or session number is warned about and loaded | `planFromSetupFile` |
 | Another `format` or `version` is refused | `parseSetupFile` |

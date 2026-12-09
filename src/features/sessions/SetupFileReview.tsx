@@ -34,9 +34,9 @@ export function SetupFileReview({
 
           {plan.messages.length > 0 && (
             <ul className="space-y-1.5">
-              {plan.messages.map((message) => (
+              {plan.messages.map((message, index) => (
                 <li
-                  key={message.text}
+                  key={`${index}-${message.text}`}
                   className="flex items-start gap-2"
                   style={message.level === "problem" ? { color: "var(--color-status-error)" } : undefined}
                 >
@@ -65,8 +65,8 @@ export function SetupFileReview({
                         : `${row.overrideCount} ${row.overrideCount === 1 ? "override" : "overrides"}`}
                     </span>
                   </div>
-                  {row.changes.map((line) => (
-                    <p key={line} className="mt-1 pl-[60px] text-[11px] text-static">
+                  {row.changes.map((line, index) => (
+                    <p key={`${index}-${line}`} className="mt-1 pl-[60px] text-[11px] text-static">
                       {line}
                     </p>
                   ))}

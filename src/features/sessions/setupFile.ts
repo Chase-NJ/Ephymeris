@@ -162,6 +162,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 /**
  * A file value as the field's own type, or `undefined` when it is not one:
  * a wrong-typed value is left out and said, never sent for the board to clamp.
+ * Range is checked apart, in `setupOverrides`.
  * A bool may be written 0 or 1, as a session's `params` record it.
  */
 export function fieldValue(field: Pick<ConfigField, "type">, value: unknown): unknown {
@@ -184,6 +185,8 @@ export interface SetupOverrides {
   undeclared: string[];
   /** Declared keys whose file value is not the field's type. */
   mistyped: string[];
+  /** Numeric values beyond the field's `min` or `max`, one readable phrase each. */
+  outOfRange: string[];
 }
 
 /**
@@ -198,7 +201,7 @@ export function setupOverrides(
   params: Record<string, unknown>,
 ): SetupOverrides {
   const fields = new Map(profile.config.map((f) => [f.metadataKey, f]));
-  const out: SetupOverrides = { overrides: {}, undeclared: [], mistyped: [] };
+  const out: SetupOverrides = { overrides: {}, undeclared: [], mistyped: [], outOfRange: [] };
   for (const [key, raw] of Object.entries(params)) {
     const field = fields.get(key);
     if (!field) {
@@ -207,7 +210,11 @@ export function setupOverrides(
     }
     const value = fieldValue(field, raw);
     if (value === undefined) out.mistyped.push(key);
-    else if (!Object.is(value, baseline[key])) out.overrides[key] = value;
+    else if (typeof value === "number" && field.min !== undefined && value < field.min) {
+      out.outOfRange.push(`${key} ${value} is below its minimum ${field.min}`);
+    } else if (typeof value === "number" && field.max !== undefined && value > field.max) {
+      out.outOfRange.push(`${key} ${value} is above its maximum ${field.max}`);
+    } else if (!Object.is(value, baseline[key])) out.overrides[key] = value;
   }
   return out;
 }
@@ -306,6 +313,9 @@ export function planFromSetupFile(
     const found = setupOverrides(profile, baseline, run.params);
     if (found.mistyped.length > 0) {
       problem(`${animal.name}: not a value its field takes, so left at the default: ${found.mistyped.join(", ")}.`);
+    }
+    if (found.outOfRange.length > 0) {
+      problem(`${animal.name}: beyond its field's range, so left at the default: ${found.outOfRange.join("; ")}.`);
     }
     const ignored = undeclared.get(run.task) ?? new Set<string>();
     for (const key of found.undeclared) ignored.add(key);

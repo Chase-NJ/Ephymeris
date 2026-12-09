@@ -18,13 +18,7 @@ import { app } from "electron";
 import { NsisUpdater } from "electron-updater";
 
 import type { UpdateInfo } from "./bridge.js";
-import type { Sidecar } from "./sidecar.js";
-
-/**
- * Long enough for the sidecar's own shutdown, which waits up to ~8 s for the
- * `arduino-cli` daemon before killing it.
- */
-const SIDECAR_STOP_GRACE_MS = 12_000;
+import { SIDECAR_STOP_GRACE_MS, type Sidecar } from "./sidecar.js";
 
 export interface InstallEvents {
   progress(downloaded: number, total: number | null): void;

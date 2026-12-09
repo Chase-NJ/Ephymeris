@@ -19,7 +19,7 @@ import { registerIpc } from "./ipc.js";
 import { bundledEnv, resolveLaunch, type LaunchContext } from "./launch.js";
 import { appBase } from "./origin.js";
 import { SettingsFile } from "./settingsFile.js";
-import { Sidecar } from "./sidecar.js";
+import { Sidecar, SIDECAR_STOP_GRACE_MS } from "./sidecar.js";
 import { Updater, updatesSupported } from "./updater.js";
 import { registerAppScheme, serveApp, Windows } from "./window.js";
 
@@ -59,7 +59,16 @@ app.on("web-contents-created", (_event, contents) => windows.lockDown(contents))
 // owns the sidecar's life, and a dockless shell holding serial ports is not a
 // state anyone wants.
 app.on("window-all-closed", () => app.quit());
-app.on("will-quit", () => sidecar.shutdown());
+// Quitting waits for the sidecar to shut itself down (stdin EOF, the same on
+// every platform), then quits again: the windows are already gone, so nothing
+// shows the wait. Killing it outright would skip that shutdown on Windows,
+// where a kill is TerminateProcess. `shutdown` stays the backstop for an exit
+// that never quit.
+app.on("will-quit", (event) => {
+  if (!sidecar.running) return;
+  event.preventDefault();
+  void sidecar.stop(SIDECAR_STOP_GRACE_MS).finally(() => app.quit());
+});
 process.on("exit", () => sidecar.shutdown());
 
 void app.whenReady().then(() => {

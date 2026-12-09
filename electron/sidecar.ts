@@ -15,6 +15,12 @@ import type { SidecarEndpoint } from "./bridge.js";
 import { parseHandshake } from "./handshake.js";
 import type { Launch } from "./launch.js";
 
+/**
+ * How long `stop` lets the sidecar shut itself down: long enough for its own
+ * shutdown, which waits up to ~8 s for the `arduino-cli` daemon before killing it.
+ */
+export const SIDECAR_STOP_GRACE_MS = 12_000;
+
 export interface SidecarEvents {
   ready(endpoint: SidecarEndpoint): void;
   /** The sidecar exited or never started. Sent once. */
@@ -25,6 +31,7 @@ export class Sidecar {
   private child: ChildProcess | null = null;
   private current: SidecarEndpoint | null = null;
   private downSent = false;
+  private stopping: Promise<void> | null = null;
 
   constructor(private readonly events: SidecarEvents) {}
 
@@ -85,29 +92,62 @@ export class Sidecar {
     }
   }
 
+  /** Spawned and not yet exited. */
+  get running(): boolean {
+    return this.child !== null && !exited(this.child);
+  }
+
   /**
    * Let the sidecar shut itself down, then kill it if it has not by `graceMs`.
+   * After the kill it waits at most `killWaitMs` for the exit, then lets go of the child.
+   * A second call while one is under way waits for the same shutdown.
    *
-   * For handing the install over to an updater, where a plain kill is not
-   * enough: closing stdin runs the sidecar's normal shutdown, which stops the
-   * `arduino-cli` daemon and waits for it (an installer that starts first
-   * finds `arduino-cli.exe` still locked) and closes the database.
+   * For quitting and for handing the install over to an updater, where a plain
+   * kill is not enough: closing stdin runs the sidecar's normal shutdown, the
+   * same on every platform, which closes the ports and the database and stops
+   * the `arduino-cli` daemon and waits for it (an installer that starts first
+   * finds `arduino-cli.exe` still locked).
    */
-  async stop(graceMs: number): Promise<void> {
+  stop(graceMs: number, killWaitMs = KILL_WAIT_MS): Promise<void> {
+    this.stopping ??= this.stopChild(graceMs, killWaitMs).finally(() => {
+      this.stopping = null;
+    });
+    return this.stopping;
+  }
+
+  private async stopChild(graceMs: number, killWaitMs: number): Promise<void> {
     const child = this.child;
     if (!child || exited(child)) return;
     const gone = new Promise<void>((resolve) => child.once("exit", () => resolve()));
     child.stdin?.end();
-    const timer = new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), graceMs));
-    if ((await Promise.race([gone, timer])) === "timeout") {
+    let timeout: NodeJS.Timeout | undefined;
+    const timer = new Promise<"timeout">((resolve) => {
+      timeout = setTimeout(() => resolve("timeout"), graceMs);
+    });
+    const outcome = await Promise.race([gone, timer]);
+    clearTimeout(timeout);
+    if (outcome === "timeout") {
       console.warn(`sidecar still running after ${graceMs} ms; killing it`);
-      child.kill();
-      await gone;
+      // SIGKILL, not the default SIGTERM: on macOS and Linux the sidecar
+      // answers SIGTERM by starting the very shutdown that has stalled.
+      // (On Windows every signal is TerminateProcess.)
+      child.kill("SIGKILL");
+      // A process stuck in uninterruptible I/O never delivers `exit`; the quit goes ahead regardless.
+      let killTimeout: NodeJS.Timeout | undefined;
+      const killTimer = new Promise<"timeout">((resolve) => {
+        killTimeout = setTimeout(() => resolve("timeout"), killWaitMs);
+      });
+      const killed = await Promise.race([gone, killTimer]);
+      clearTimeout(killTimeout);
+      if (killed === "timeout") console.warn(`sidecar did not exit ${killWaitMs} ms after SIGKILL; giving up on it`);
     }
     this.child = null;
   }
 
-  /** On app exit: the sidecar must never outlive the shell holding serial ports. */
+  /**
+   * On the shell's own exit, which cannot wait: the sidecar must never outlive
+   * the shell holding serial ports. An ordinary quit has already run `stop`.
+   */
   shutdown(): void {
     const child = this.child;
     this.child = null;
@@ -123,6 +163,9 @@ export class Sidecar {
     this.events.down();
   }
 }
+
+/** How long `stop` waits for the exit after SIGKILL before giving up on a child stuck in the kernel. */
+const KILL_WAIT_MS = 2000;
 
 function exited(child: ChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null;

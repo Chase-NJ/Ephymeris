@@ -60,8 +60,8 @@ REPO = PACKAGE.parents[1]
 SUITE_TESTS = {
     "test_bundled_library_covers_archives.py", "test_check_frozen.py", "test_decode_only.py", "test_discovery.py",
     "test_dispatch.py", "test_doc_links.py", "test_golden.py", "test_legacy_corpus.py",
-    "test_legacy_pin.py", "test_protocol_contract.py", "test_settings.py", "test_structure.py",
-    "test_utility.py", "test_wire_shapes.py",
+    "test_legacy_pin.py", "test_parent_watch.py", "test_protocol_contract.py", "test_settings.py",
+    "test_structure.py", "test_utility.py", "test_wire_shapes.py",
 }
 #: These four belong to `analytics` and `sessions`, and stay only because the
 #: agents' stop gate (`.claude/hooks/stop_gate.py`) runs them by path. Move each

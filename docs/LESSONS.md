@@ -138,6 +138,9 @@ rather than an error, which is the worst kind of failure here.
   ([ARCHITECTURE.md](ARCHITECTURE.md#replay-on-connect)).
 - **Keep both halves of orphan protection**: the sidecar exits on stdin EOF, and the shell kills it on
   exit. An orphan holds the serial ports ([ARCHITECTURE.md](ARCHITECTURE.md#startup-handshake)).
+- **A daemon thread never blocks inside a Python stream** (`sys.stdin`, `sys.stderr`). It is often still
+  blocked when the interpreter exits, and the exit's close of that stream aborts on the lock it holds: the
+  Mac's "Python quit unexpectedly" on every close ([ARCHITECTURE.md](ARCHITECTURE.md#quitting)).
 - **`--data-dir` is `<appData>/edu.hartlab.ephymeris`, never Electron's `userData`**, or settings and
   the database look missing ([ARCHITECTURE.md](ARCHITECTURE.md#the-electron-shell)).
 - **The webview reaches the shell only through `src/lib/shell/`**

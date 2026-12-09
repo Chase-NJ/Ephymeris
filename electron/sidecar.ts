@@ -99,6 +99,7 @@ export class Sidecar {
 
   /**
    * Let the sidecar shut itself down, then kill it if it has not by `graceMs`.
+   * After the kill it waits at most `killWaitMs` for the exit, then lets go of the child.
    * A second call while one is under way waits for the same shutdown.
    *
    * For quitting and for handing the install over to an updater, where a plain
@@ -107,14 +108,14 @@ export class Sidecar {
    * the `arduino-cli` daemon and waits for it (an installer that starts first
    * finds `arduino-cli.exe` still locked).
    */
-  stop(graceMs: number): Promise<void> {
-    this.stopping ??= this.stopChild(graceMs).finally(() => {
+  stop(graceMs: number, killWaitMs = KILL_WAIT_MS): Promise<void> {
+    this.stopping ??= this.stopChild(graceMs, killWaitMs).finally(() => {
       this.stopping = null;
     });
     return this.stopping;
   }
 
-  private async stopChild(graceMs: number): Promise<void> {
+  private async stopChild(graceMs: number, killWaitMs: number): Promise<void> {
     const child = this.child;
     if (!child || exited(child)) return;
     const gone = new Promise<void>((resolve) => child.once("exit", () => resolve()));
@@ -131,7 +132,14 @@ export class Sidecar {
       // answers SIGTERM by starting the very shutdown that has stalled.
       // (On Windows every signal is TerminateProcess.)
       child.kill("SIGKILL");
-      await gone;
+      // A process stuck in uninterruptible I/O never delivers `exit`; the quit goes ahead regardless.
+      let killTimeout: NodeJS.Timeout | undefined;
+      const killTimer = new Promise<"timeout">((resolve) => {
+        killTimeout = setTimeout(() => resolve("timeout"), killWaitMs);
+      });
+      const killed = await Promise.race([gone, killTimer]);
+      clearTimeout(killTimeout);
+      if (killed === "timeout") console.warn(`sidecar did not exit ${killWaitMs} ms after SIGKILL; giving up on it`);
     }
     this.child = null;
   }
@@ -155,6 +163,9 @@ export class Sidecar {
     this.events.down();
   }
 }
+
+/** How long `stop` waits for the exit after SIGKILL before giving up on a child stuck in the kernel. */
+const KILL_WAIT_MS = 2000;
 
 function exited(child: ChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null;

@@ -10,12 +10,27 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
+from typing import IO
 
 CHILD = Path(__file__).parent / "_parent_watch_child.py"
 
 #: Generous: either case exits in well under a second when it works.
 EXIT_S = 20
+
+
+def _first_line(stream: IO[bytes]) -> bytes | None:
+    """The stream's first line, or None if none arrives within `EXIT_S`.
+
+    Read on a daemon thread because `select` does not work on Windows pipes. A
+    caller that gets None kills the child, which closes the pipe and ends the
+    read; the daemon thread cannot hold the test process open meanwhile."""
+    line: list[bytes] = []
+    reader = threading.Thread(target=lambda: line.append(stream.readline()), daemon=True)
+    reader.start()
+    reader.join(timeout=EXIT_S)
+    return line[0] if line else None
 
 
 def _run(tmp_path: Path, *args: str, close_stdin_after_handshake: bool) -> tuple[int, str]:
@@ -30,7 +45,15 @@ def _run(tmp_path: Path, *args: str, close_stdin_after_handshake: bool) -> tuple
         )
         try:
             assert child.stdout is not None and child.stdin is not None
-            assert child.stdout.readline().startswith(b"EPHYMERIS_WS_PORT=")
+            handshake = _first_line(child.stdout)
+            if handshake is None:
+                child.kill()
+                child.wait()
+                stderr_text = log.read_text(encoding="utf-8", errors="replace")
+                raise AssertionError(
+                    f"no handshake line within {EXIT_S}s; child stderr: {stderr_text!r}"
+                )
+            assert handshake.startswith(b"EPHYMERIS_WS_PORT=")
             if close_stdin_after_handshake:
                 child.stdin.close()
             code = child.wait(timeout=EXIT_S)

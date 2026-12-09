@@ -1,3 +1,4 @@
+import { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,6 +50,11 @@ async function started(launch: Launch, dir: string): Promise<Sidecar> {
 }
 
 const live: Sidecar[] = [];
+
+/** The spawned process, which `Sidecar` keeps private. */
+function childOf(sidecar: Sidecar): ChildProcess | null {
+  return (sidecar as unknown as { child: ChildProcess | null }).child;
+}
 let dir: string;
 
 beforeEach(() => {
@@ -57,7 +63,18 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const sidecar of live.splice(0)) sidecar.shutdown();
+  for (const sidecar of live.splice(0)) {
+    const child = childOf(sidecar);
+    sidecar.shutdown();
+    // A fixture that ignores EOF and SIGTERM must not outlive a failed test.
+    if (child && child.exitCode === null && child.signalCode === null) {
+      try {
+        process.kill(child.pid!, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  }
   rmSync(dir, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
@@ -81,6 +98,23 @@ describe("Sidecar.stop", () => {
 
     expect(sidecar.running).toBe(false);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("killing it"));
+  });
+
+  it("stops waiting for a child that does not exit even after SIGKILL", async () => {
+    const sidecar = await started(STUCK, dir);
+    const child = childOf(sidecar)!;
+    const kill = vi.spyOn(ChildProcess.prototype, "kill").mockReturnValue(true);
+
+    try {
+      await sidecar.stop(200, 300);
+
+      expect(kill).toHaveBeenCalledWith("SIGKILL");
+      expect(sidecar.running).toBe(false);
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("giving up"));
+    } finally {
+      kill.mockRestore();
+      process.kill(child.pid!, "SIGKILL");
+    }
   });
 
   it("gives a second caller the shutdown already under way", async () => {

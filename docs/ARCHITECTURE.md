@@ -95,8 +95,9 @@ With no shell (a browser dev preview), `src/lib/ws/client.ts` reads the endpoint
 Quitting closes the sidecar's stdin and holds the quit (`will-quit`) until the sidecar has run its own
 shutdown, which closes the ports and the database and stops the `arduino-cli` daemon (`Sidecar.stop`). After
 `SIDECAR_STOP_GRACE_MS` it is killed with SIGKILL, since on macOS and Linux it answers SIGTERM by starting the
-same shutdown. Stdin EOF is the signal on every platform because a kill is `TerminateProcess` on Windows, which
-skips that shutdown. The windows are already closed, so nothing shows the wait. `Sidecar.shutdown` (EOF and
+same shutdown. The wait for its exit after the kill is bounded too (2 s), so a child stuck in the kernel cannot
+hold the quit: it goes ahead. Stdin EOF is the signal on every platform because a kill is `TerminateProcess` on
+Windows, which skips that shutdown. The windows are already closed, so nothing shows the wait. `Sidecar.shutdown` (EOF and
 SIGTERM at once) is only the backstop for a shell that exits without quitting.
 
 > [!WARNING]

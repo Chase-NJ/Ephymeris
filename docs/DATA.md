@@ -262,20 +262,22 @@ Limits: "newer" trusts the two machines' clocks; a reopened flag has no time of 
 
 ### Exporting a log
 
-**Session PDF** and **Logbook PDF** are rendered by `@react-pdf/renderer` (`features/logbook/pdf/`) from strings built in `features/logbook/document.ts` ([ARCHITECTURE.md](ARCHITECTURE.md#printed-documents)). Each opens with [the log sheet](#the-log-sheet).
+**Week PDF** and **Logbook PDF** are rendered by `@react-pdf/renderer` (`features/logbook/pdf/`) from strings built in `features/logbook/document.ts` ([ARCHITECTURE.md](ARCHITECTURE.md#printed-documents)). Each opens with [the log sheet](#the-log-sheet). **Week PDF** is the open session's week (`buildWeek`): its sheet, then the full log of every session that week, oldest first.
 
 > [!CAUTION]
 > Keep ligatures off (`fontFeatureSettings`; subset fonts throw), unsupported characters mapped (`printable`), fonts as inlined `.woff`, title heights pinned, and the page footer **pinned from the top** (pinned by `bottom` it grows per page until a long export fails; `features/logbook/pdf.test.ts` renders forty sessions).
 
 ### The log sheet
 
-The lab's black-and-white paper log sheet, filled in (`buildSheets`, drawn by `features/logbook/pdf/sheet.tsx`). One US Letter page holds up to five **blocks**, one per session, oldest first by `ordinal`; a block has a **row per rat**.
+The lab's black-and-white paper log sheet, filled in (`buildSheets`, drawn by `features/logbook/pdf/sheet.tsx`). **A sheet is one calendar week**, Monday to Friday (`features/logbook/weeks.ts`): a US Letter page of five **blocks**, one per working day, each tabbed with its day; a block has a **row per rat**.
 
-- **Paging is fixed per cohort.** The rats are every animal that ran in any of the cohort's sessions (the roster before any ran), so every page has the same rows, and a session always lands on the same page and block. `SHEET.sessions(rats)` drops blocks from a page before a row gets smaller than one that writes in (5 blocks up to 6 rats, 4 at 8, 2 at 12). **Session PDF** prints only the page its session falls on, with later blocks blank.
+- **A day nothing ran on keeps its block**, dated and otherwise blank. A day's sessions fill blocks in `ordinal` order, tabbed `Tue 1`, `Tue 2`; a Saturday or Sunday gets a block only when something ran on it. A week with no sessions gets no sheet; undated sessions go last, on a sheet of their own.
+- **Weeks are numbered on the calendar** from the week of the cohort's first session (`weekNumber`), so a week keeps its number however often it is printed and a skipped week still uses one. The header gives the week's number and its Monday-to-Friday dates.
+- **The rows are fixed per cohort.** The rats are every animal that ran in any of the cohort's sessions (the roster before any ran), so every sheet has the same rows. `SHEET.sessions(rats)` drops blocks from a page before a row gets smaller than one that writes in (5 blocks up to 6 rats, 4 at 8, 2 at 12); a week with more blocks than a page holds runs onto a second sheet (`2 of 2`), its unused blocks left as spares with no day.
 - **Odors, codes and wells** come from `conditionColumns` over the page's runs, as in [Analytics views](#analytics-views): a page that mixes tasks prints the union, and a task that cannot name its wells prints no well row. Within a well, a prefix its odors share up to `-`, `_` or `:` is dropped (`sheetOdorNames`).
 - **A row** is R, A and % over all odors, then R and A per odor. A rat's counted runs in one session are **summed** and noted `2 runs pooled`; a false start is never counted, only noted. **†** and a box mark an A under `minCountedTrials`.
 - **Notes**: an animal's notes go in its row; session and box notes go on the ruled lines at the foot, as many as fit, the last saying how many more are in the full log.
-- **Weight row**: the latest day on the page with any weigh-in, and each rat's grams that day. A field the app does not know (a weight never entered, boxes of a recovered run) is left as a ruled blank to write in.
+- **Weight row**: the latest day of the week with any weigh-in, a day nothing ran on included, and each rat's grams that day. A field the app does not know (a weight never entered, boxes of a recovered run) is left as a ruled blank to write in.
 
 ## Per-animal files
 

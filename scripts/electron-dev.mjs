@@ -2,10 +2,11 @@
 /**
  * `npm run electron:dev` (and `npm start`): the full app in development.
  *
- *   1. regenerate the wire mirrors (what `predev` does for `npm run dev`)
- *   2. compile `electron/` to `dist-electron/`
- *   3. start Vite on 1420 and wait for it
- *   4. launch Electron at the repo root, pointed at Vite
+ *   1. stop unless `node_modules` matches `package-lock.json` (`check-install.mjs`)
+ *   2. regenerate the wire mirrors (what `predev` does for `npm run dev`)
+ *   3. compile `electron/` to `dist-electron/`
+ *   4. start Vite on 1420 and wait for it
+ *   5. launch Electron at the repo root, pointed at Vite
  *
  * Closing the app stops Vite; Ctrl+C stops both. The main process is compiled
  * once: after editing `electron/`, quit and run this again. Webview edits
@@ -44,6 +45,7 @@ async function waitFor(url, timeoutMs) {
   throw new Error(`nothing answered at ${url} within ${timeoutMs / 1000} s`);
 }
 
+runOrExit("checking node_modules against the lockfile", [join(repoRoot, "scripts", "check-install.mjs")]);
 runOrExit("generating the protocol", [join(repoRoot, "scripts", "gen-protocol.mjs")]);
 runOrExit("compiling electron/", [
   join(repoRoot, "node_modules", "typescript", "bin", "tsc"),

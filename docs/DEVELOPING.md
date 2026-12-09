@@ -41,6 +41,7 @@ run reads the sketch library from `firmware/` in place ([its README](../firmware
 
 | Symptom | Cause |
 |---|---|
+| `npm start` stops: "node_modules does not match package-lock.json" | A pull brought a new lockfile and nothing installed it; run `npm ci` |
 | `predev` fails: the firmware folder is missing | `firmware/` was deleted or the checkout is partial |
 | "Sidecar interpreter not found" | No venv at `sidecar/.venv`, or one older than Python 3.12 |
 | `.venv/bin/pytest` fails with "No such file" | The repo moved after the venv was made; run `python -m pytest` or recreate the venv |
@@ -50,7 +51,7 @@ run reads the sketch library from `firmware/` in place ([its README](../firmware
 
 | Command | What it does |
 |---|---|
-| `npm start` / `npm run electron:dev` | The full app: regenerates the protocol, compiles `electron/`, starts Vite on 1420, opens the window. Arguments after `--` go to Electron |
+| `npm start` / `npm run electron:dev` | The full app: checks `node_modules` against the lockfile, regenerates the protocol, compiles `electron/`, starts Vite on 1420, opens the window. Arguments after `--` go to Electron |
 | `npm run dev` | Vite alone on port 1420, for a plain-browser preview |
 | `cd sidecar && .venv/bin/python -m tests.sim --data-dir ../.sim` | The real sidecar on a simulated rig (six boards, instant flashes, a GRGL session on `START`), for running the app with no hardware. It prints the two `localStorage` lines that point a browser preview at it. The boards ignore parameter values and nothing is compiled |
 | `npm run build` / `npm run build:electron` | `tsc` and a production Vite build into `dist/`; compile `electron/` into `dist-electron/` |

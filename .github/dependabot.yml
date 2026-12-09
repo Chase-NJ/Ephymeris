@@ -12,3 +12,9 @@ updates:
       # One PR for every in-range bump; each major arrives on its own PR, to be read.
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @types/node follows the Node inside Electron (Electron 45 runs Node 24), so
+      # the compiler never accepts an API the main and preload processes lack. Move
+      # it by hand when an Electron upgrade moves to a newer Node major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

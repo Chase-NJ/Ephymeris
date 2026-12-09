@@ -55,6 +55,7 @@ run reads the sketch library from `firmware/` in place ([its README](../firmware
 | `cd sidecar && .venv/bin/python -m tests.sim --data-dir ../.sim` | The real sidecar on a simulated rig (six boards, instant flashes, a GRGL session on `START`), for running the app with no hardware. It prints the two `localStorage` lines that point a browser preview at it. The boards ignore parameter values and nothing is compiled |
 | `npm run build` / `npm run build:electron` | `tsc` and a production Vite build into `dist/`; compile `electron/` into `dist-electron/` |
 | `npm run check` | Protocol mirrors current, both typechecks, unit tests; all run even after a failure |
+| `npm run audit:deps` | `npm audit` held to `scripts/audit-allowed.json` ([below](#npm-advisories)); needs the registry, not an install |
 | `npm run test` / `test:watch` | Vitest over `src/lib/**`, `src/features/**` and `electron/**` |
 | `npm run gen:protocol` | Regenerate `protocol.py`, `protocol.ts` and `PROTOCOL.md` from `protocol/schema.py` |
 | `cd sidecar && .venv/bin/python -m ephymeris_sidecar.simulation --out DIR` | Compile the task simulator and run it through one trial ([TASKS.md](TASKS.md#simulating-a-task)). A checkout does this by itself on the first simulation, into `sidecar/build/tasksim`, and needs a C++ compiler on `PATH` |
@@ -106,6 +107,7 @@ sketches get ([TASKS.md](TASKS.md#compiling-and-the-host-tests)).
 | Workflow | Runs on | Does |
 |---|---|---|
 | `check.yml` | every push to `main` and every PR | `npm run check`, the sidecar suite on Windows and Linux, firmware host tests and compiles |
+| `audit.yml` | weekly, and every push or PR that changes `package.json`, the lockfile or the audit's files | `npm run audit:deps` |
 | `release.yml` | a pushed `v*` tag | builds the installer and attaches it to a **draft** pre-release |
 | `ship-main.yml` | by hand | builds `main` as `<package.json version>.<commit count>` and publishes it |
 | `installer.yml` | called by the two above | the one copy of the build steps: the Windows installer, and the Apple silicon `.dmg` on a macOS runner (a Mac build that fails or never gets a runner never blocks a release: the release jobs wait on the Windows build's `windows` output) |
@@ -175,6 +177,24 @@ and a failed check costs the Updates tile its answer. Small maths stays hand-wri
 costs more than the code (the Wilson interval, [ANALYTICS.md](../sidecar/ephymeris_sidecar/analytics/ANALYTICS.md#uncertainty)).
 Frontend packages are bundled at build time; `@react-pdf/renderer` still loads only through a dynamic
 `import()` in the log's PDF export.
+
+### npm advisories
+
+`npm run audit:deps` fails on any advisory in what ships (`dependencies`) and on any advisory in a
+devDependency that `scripts/audit-allowed.json` does not name, each entry with its reason and a
+review date. An entry also fails the audit once its advisory is gone or its date has passed, so the
+list cannot outlive its reasons.
+
+- **Fix in range first.** `npm update <package>` takes a fix the parent's range allows.
+- **Bump a direct dependency** whose fixed release is a minor or patch away.
+- **Never `npm audit fix --force`**: it picks whatever version clears the report, downgrades included.
+- **Override (`overrides` in `package.json`) only within a major**, or after reading the new major's
+  changes against every caller: a major of a build tool's dependency can break a path that only the
+  installer build exercises, and `installer.yml` runs only for a release.
+- **Allow it** when no release of the parent fixes it and the affected code runs only at build time
+  on inputs this repo controls. Say which code, and why, in the entry.
+
+Dependabot (`.github/dependabot.yml`) opens a weekly PR of in-range bumps and one per major.
 
 ## Open issues
 

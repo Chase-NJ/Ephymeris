@@ -1,0 +1,14 @@
+# Weekly npm update PRs (docs/DEVELOPING.md#npm-advisories). Security-fix PRs come
+# from Dependabot security updates, a repository setting, whatever this file says.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for every in-range bump; each major arrives on its own PR, to be read.
+      minor-and-patch:
+        update-types: [minor, patch]

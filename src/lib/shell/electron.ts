@@ -32,6 +32,7 @@ export function electronShell(bridge: EphymerisBridge): Shell {
       pickDirectory: ({ title, defaultPath }) =>
         bridge.dialog.pickDirectory({ title, ...(defaultPath ? { defaultPath } : {}) }),
       pickFile: ({ title, filters }) => bridge.dialog.pickFile({ title, filters }),
+      openTextFile: ({ title, filters, startIn }) => bridge.dialog.openTextFile({ title, filters, startIn }),
 
       // Two calls, because `onChosen` runs between them. The main process
       // writes only the path its own save dialog just returned to this window.

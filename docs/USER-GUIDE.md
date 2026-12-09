@@ -188,6 +188,12 @@ with each animal that has not run yet today on its usual box.
    usually changed per animal, per day), then **All parameters**. A box with changed values reads **tuned**.
    **Copy to other boxes** gives the same values to every other box on that task.
 
+To fill the round from a file instead, click **Load setup file…** and pick the day's setup file (the picker
+opens in the cohort data folder's `_claude_daily_plan/proposed/`). A review lists each box's animal, task and
+how many values differ from the usual ones, the changes the file names, and anything it left out or that does
+not match this session. **Replace this round's boxes** puts that on the list in place of what was there;
+check it and carry on below. The file sets up one round at a time: load it again for the next round.
+
 4. **Acknowledge** any box in error (it blocks the step).
 5. Click **Place the animals** (or **They're already in — flash all** if the rig is loaded).
 

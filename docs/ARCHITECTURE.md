@@ -122,7 +122,7 @@ The shell is Electron, written in TypeScript ([ADR 0006](adr/DECISIONS.md#0006-t
 > error.
 
 IPC handlers answer only the top frame of the app's own pages. Pages are sandboxed, context-isolated and Node-less. `saveFile` writes only the
-path its dialog just returned; `openPath` opens folders only. Windows load Vite when `EPHYMERIS_DEV_URL` is
+path its dialog just returned, and `openTextFile` reads only the one its dialog returned; `openPath` opens folders only. Windows load Vite when `EPHYMERIS_DEV_URL` is
 set (never installed), else `dist/` from `app://ephymeris/`, because `fetch` refuses `file://`.
 
 ### Updates
@@ -511,7 +511,7 @@ the animals that have not run in this session (`sessions.status.ranAnimalIds`), 
 (`seedRound`); picking an animal that is in another box swaps the two (`assignBox`). The rules are pure, in
 `features/sessions/placementWalk.ts`. Choices are session-local and never write the cohort's usual boxes. The
 boxes are a list and the selected box's parameters fill one panel beside it (`TaskConfigForm`, pinned), with
-a copy to the other boxes on the same task.
+a copy to the other boxes on the same task. A [setup file](TASKS.md#loading-a-setup-file) replaces the round's draft in one step.
 
 `sessions.confirmMapping` refuses a box or an animal named twice and holds the baseline; the **placement
 walk** then lights each box with `utility.identify`, and closing an enclosure calls `sessions.flash`, which

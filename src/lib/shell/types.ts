@@ -52,6 +52,16 @@ export interface Shell {
     /** A native single-file picker. Null when cancelled. */
     pickFile(options: { title: string; filters: FileFilter[] }): Promise<string | null>;
     /**
+     * A native single-file picker, then the picked file's text. The webview
+     * never names a path to read: only the one the operator just picked.
+     * Opens in the first of `startIn` that exists. Null when cancelled.
+     */
+    openTextFile(options: {
+      title: string;
+      filters: FileFilter[];
+      startIn: string[];
+    }): Promise<{ path: string; text: string } | null>;
+    /**
      * A save dialog, then `contents` written to the chosen path. The webview
      * never names a path to write: only the one the operator just picked.
      * `onChosen` runs between the two, for an export's progress steps.

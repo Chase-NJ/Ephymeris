@@ -39,6 +39,16 @@ export interface FileRequest {
   filters: FileFilter[];
 }
 
+export interface OpenTextRequest extends FileRequest {
+  /** Folders to open the picker in, best first: the first that exists is used. */
+  startIn: string[];
+}
+
+export interface OpenedText {
+  path: string;
+  text: string;
+}
+
 export interface SaveRequest {
   defaultPath: string;
   filters: FileFilter[];
@@ -49,6 +59,8 @@ export interface InvokeChannels {
   "sidecar:endpoint": { args: []; result: SidecarEndpoint | null };
   "dialog:pick-directory": { args: [DirectoryRequest]; result: string | null };
   "dialog:pick-file": { args: [FileRequest]; result: string | null };
+  /** The open dialog, then the picked file's text. There is no channel that names a path to read. */
+  "dialog:open-text-file": { args: [OpenTextRequest]; result: OpenedText | null };
   /** The save dialog. The main process remembers the answer as this window's one writable path. */
   "dialog:choose-save-path": { args: [SaveRequest]; result: string | null };
   /** Writes the path the last save dialog returned, once. There is no channel that names a path to write. */
@@ -93,6 +105,7 @@ export interface EphymerisBridge {
   dialog: {
     pickDirectory(request: DirectoryRequest): Promise<string | null>;
     pickFile(request: FileRequest): Promise<string | null>;
+    openTextFile(request: OpenTextRequest): Promise<OpenedText | null>;
     chooseSavePath(request: SaveRequest): Promise<string | null>;
     writeChosen(contents: string | Uint8Array): Promise<void>;
   };

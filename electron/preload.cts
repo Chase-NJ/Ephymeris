@@ -39,6 +39,7 @@ const bridge: EphymerisBridge = {
   dialog: {
     pickDirectory: (request) => invoke("dialog:pick-directory", request),
     pickFile: (request) => invoke("dialog:pick-file", request),
+    openTextFile: (request) => invoke("dialog:open-text-file", request),
     chooseSavePath: (request) => invoke("dialog:choose-save-path", request),
     writeChosen: (contents) => invoke("dialog:write-chosen", contents),
   },

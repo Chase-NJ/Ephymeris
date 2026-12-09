@@ -9,7 +9,7 @@
  * gets nothing.
  */
 
-import { stat, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 
@@ -65,6 +65,20 @@ export function registerIpc({ windows, sidecar, settings, updater }: Services): 
       properties: ["openFile"],
     });
     return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+
+  handle("dialog:open-text-file", "main", async (window, request) => {
+    const startIn = await firstFolder(request.startIn);
+    const result = await dialog.showOpenDialog(window, {
+      title: text(request.title),
+      filters: filters(request.filters),
+      ...(startIn ? { defaultPath: startIn } : {}),
+      properties: ["openFile"],
+    });
+    const path = result.canceled ? undefined : result.filePaths[0];
+    if (!path) return null;
+    if ((await stat(path)).size > MAX_TEXT_FILE_BYTES) throw new Error("that file is too large to read");
+    return { path, text: await readFile(path, "utf8") };
   });
 
   handle("dialog:choose-save-path", "main", async (window, request) => {
@@ -129,6 +143,19 @@ function senderWindow(event: IpcMainInvokeEvent, audience: Audience, windows: Wi
   if (!windows.owns(event.sender)) return null;
   if (audience === "main" && !windows.isMain(event.sender)) return null;
   return BrowserWindow.fromWebContents(event.sender);
+}
+
+/** A picked text file is a small document: a megabyte is far past any of them. */
+const MAX_TEXT_FILE_BYTES = 1024 * 1024;
+
+/** The first of these paths that is a folder, or null. */
+async function firstFolder(paths: unknown): Promise<string | null> {
+  if (!Array.isArray(paths)) throw new Error("expected a list of folders");
+  for (const path of paths.map(text)) {
+    const found = await stat(path).catch(() => null);
+    if (found?.isDirectory()) return path;
+  }
+  return null;
 }
 
 function text(value: unknown): string {

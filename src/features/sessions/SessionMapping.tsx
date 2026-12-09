@@ -5,6 +5,7 @@ import {
   CheckCheck,
   CircleAlert,
   Copy,
+  FileInput,
   Lightbulb,
   SlidersHorizontal,
   Undo2,
@@ -78,6 +79,9 @@ import {
   type TaskProfile,
 } from "./types";
 import { useSessionFlow } from "./useSessionFlow";
+import { setupMappings } from "./setupFile";
+import { loadSetupFile, type LoadedSetupFile } from "./setupFileLoad";
+import { SetupFileReview } from "./SetupFileReview";
 import { CMD } from "@/lib/ws/protocol";
 import { useSidecar } from "@/lib/ws/context";
 import {
@@ -258,6 +262,35 @@ export function SessionMapping() {
     } finally {
       setBusy(false);
     }
+  }
+
+  // A setup file, read and waiting in its review (`TASKS.md#loading-a-setup-file`).
+  const [setupFile, setSetupFile] = useState<LoadedSetupFile | null>(null);
+
+  async function pickSetupFile() {
+    if (!cohort || ranAnimalIds === null) return;
+    setError(null);
+    try {
+      setSetupFile(
+        await loadSetupFile(client, {
+          cohort,
+          session,
+          sketchPaths: sketches.map((s) => s.path),
+          taskDefaults: settings.taskDefaults,
+          ranAnimalIds,
+        }),
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  function applySetupFile() {
+    if (!setupFile) return;
+    const loaded = setupMappings(setupFile.plan);
+    setMappings(loaded);
+    if (loaded[0]) setSelectedBox(loaded[0].box);
+    setSetupFile(null);
   }
 
   // This rig's saved defaults for a sketch, the merge's middle layer (`rigDefaultsFor`).
@@ -616,6 +649,11 @@ export function SessionMapping() {
         className="scrollbar-none pointer-events-none absolute inset-0 overflow-y-auto"
       >
         <section className="pointer-events-auto mx-auto max-w-6xl px-8 py-8">
+          <SetupFileReview
+            loaded={setupFile}
+            onApply={applySetupFile}
+            onClose={() => setSetupFile(null)}
+          />
           <SessionJourney
             step="boxes"
             hint={hint}
@@ -911,6 +949,15 @@ export function SessionMapping() {
                 >
                   <CheckCheck size={13} strokeWidth={1.75} />
                   They&rsquo;re already in — flash all
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => void pickSetupFile()}
+                  disabled={busy || !connected || !cohort || ranAnimalIds === null}
+                  title="Fill this round's boxes, tasks and parameters from a setup file"
+                >
+                  <FileInput size={13} strokeWidth={1.75} />
+                  Load setup file…
                 </Button>
               </>
             )}

@@ -43,6 +43,8 @@ jobs:
       # The feed (`electron/updater.ts`): electron-builder's latest.yml, which names the
       # installer and its sha512, with the installer's name made the release asset's
       # absolute URL (relative, it would resolve against the feed's own address).
+      # The name is files[0].url: electron-builder 27 no longer writes the legacy top-level
+      # `path:`, and every electron-updater since 2.16 reads files[] only.
       - name: Build latest.yml from the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,13 +57,13 @@ jobs:
           if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.yml --dir "$RUNNER_TEMP/yml"; then
             echo "::error::$TAG carries no latest.yml (built before the Electron shell?)"; exit 1
           fi
-          name=$(sed -n 's/^path: //p' "$RUNNER_TEMP/yml/latest.yml")
+          name=$(sed -n 's/^  - url: //p' "$RUNNER_TEMP/yml/latest.yml" | head -n 1)
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           if [ -z "$name" ] || ! grep -qx "version: ${TAG#v}" "$RUNNER_TEMP/yml/latest.yml"; then
             echo "::error::$TAG's latest.yml does not describe $TAG"; exit 1
           fi
           sed -E "s#^(path|  - url): ${name}\$#\\1: ${base}/${name}#" "$RUNNER_TEMP/yml/latest.yml" > "$RUNNER_TEMP/latest.yml"
-          grep -q "path: ${base}/${name}" "$RUNNER_TEMP/latest.yml"
+          grep -q "  - url: ${base}/${name}" "$RUNNER_TEMP/latest.yml"
           cat "$RUNNER_TEMP/latest.yml"
 
       - name: Push it to the updates branch

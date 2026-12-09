@@ -10,6 +10,7 @@
     "url": "git+https://github.com/Chase-NJ/Ephymeris.git"
   },
   "license": "MIT",
+  "author": "Chase Nathaniel Johnston",
   "scripts": {
     "predev": "node scripts/gen-protocol.mjs",
     "dev": "vite",
@@ -28,7 +29,7 @@
     "package:electron": "node scripts/package-resources.mjs && npm run build && npm run build:electron && electron-builder --publish never"
   },
   "dependencies": {
-    "electron-updater": "6.8.12"
+    "electron-updater": "7.0.0-alpha.16"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -44,7 +45,7 @@
     "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^6.0.4",
     "electron": "45.6.1",
-    "electron-builder": "26.18.1",
+    "electron-builder": "27.0.0-alpha.17",
     "framer-motion": "^12.42.2",
     "latex.css": "1.14.0",
     "lucide-react": "^1.25.0",
@@ -57,6 +58,9 @@
     "typescript": "^7.0.2",
     "vite": "^8.1.6",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "node-gyp": "^13.2.0"
   },
   "allowScripts": {
     "fsevents@2.3.3": true

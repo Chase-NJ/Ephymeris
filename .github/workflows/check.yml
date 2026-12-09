@@ -63,7 +63,7 @@ jobs:
       # runner's C: drive makes every file operation slow. A Dev Drive took a
       # third off the Windows suite; pytest's temp folder goes on it below.
       - if: runner.os == 'Windows'
-        uses: samypr100/setup-dev-drive@v3
+        uses: samypr100/setup-dev-drive@v4
         with:
           drive-size: 4GB
       - run: pip install -e "sidecar[dev]"
@@ -97,7 +97,7 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: sidecar/pyproject.toml
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: arduino/setup-arduino-cli@v2.1.0 # the v2 tag is still 2.0.0, on the deprecated Node 20 runtime
       - run: arduino-cli core update-index && arduino-cli core install arduino:avr
       - run: pip install -e "sidecar[dev]"
       - name: Generate the bundled sketches

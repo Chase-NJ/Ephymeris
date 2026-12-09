@@ -10,7 +10,7 @@ Ephymeris is three processes: a desktop shell (`electron/`), a React webview (`s
 
 | Tool | Version | Why |
 |---|---|---|
-| Node.js | 20.19+ or 22.12+ | Vite's `engines` field |
+| Node.js | 24.15+ (or 22.22.2+) | The `engines` fields of electron-builder 27 and node-gyp 13 |
 | Python | 3.12+ (3.13 for packaging) | `requires-python` in `sidecar/pyproject.toml` |
 | `arduino-cli` | recent | on `PATH`, or set on the Rig tab |
 
@@ -136,7 +136,8 @@ npm run package:electron
 here and run once (a C++ compiler on `PATH`: MinGW's `g++` on Windows, which the CI runner has). `electron-builder`
 (`electron-builder.yml`) then writes `release/Ephymeris-<version>-setup.exe`, its `.blockmap` and
 `latest.yml`. The frozen sidecar carries the Python that built it; use 3.13, as CI does (3.12's Windows
-asyncio clock makes short waits end early). The installer is unsigned.
+asyncio clock makes short waits end early). The installer is unsigned, so `win.verifyUpdateCodeSignature: false`
+has `electron-updater` check an update by its sha512 alone ([ADR 0006](adr/DECISIONS.md)).
 
 **The frozen sidecar is run before it is bundled.** `sidecar/packaging/check_frozen.py` starts the staged
 copy as the shell does, with stdin held open, has it recover a crashed run over its WebSocket and
@@ -193,6 +194,9 @@ list cannot outlive its reasons.
   installer build exercises, and `installer.yml` runs only for a release.
 - **Allow it** when no release of the parent fixes it and the affected code runs only at build time
   on inputs this repo controls. Say which code, and why, in the entry.
+
+`overrides` holds `node-gyp` at ^13.2, whose `tar` 8 is fixed, over `@electron/rebuild`'s ^12. node-gyp never
+runs: the app has no native modules, and `nativeModules.npmRebuild: false` in `electron-builder.yml` says so.
 
 Dependabot (`.github/dependabot.yml`) opens a weekly PR of in-range bumps and one per major.
 

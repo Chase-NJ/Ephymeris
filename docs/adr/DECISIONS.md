@@ -232,6 +232,22 @@ written in TypeScript, and leave the sidecar, the webview and the wire as they a
 >   signature. A copy still on Tauri crosses over to that release and then follows `latest.yml`. The
 >   Tauri signing key is no longer needed to ship.
 
+> **Amendment, 2026-12-09: electron-builder 27 and electron-updater 7 keep the hash-only check.** Both
+> are prereleases, taken to clear every npm advisory and deprecation (v26 carried `tar` 7, `glob` 7
+> and Squirrel.Windows' tree). Tried on macOS only, against a local feed serving a v27 Windows build:
+> updater 6.8.12 (every installed copy) and 7 each found and downloaded it and refused a wrong sha512.
+>
+> - **Updater 7 refuses any update it cannot match to an Authenticode publisher.** The installer is
+>   unsigned, so `win.verifyUpdateCodeSignature: false` writes the opt-out into `app-update.yml`;
+>   without it the same build was refused (`ERR_UPDATER_INVALID_SIGNATURE`). `crossOriginHeaders` is
+>   set to send nothing: the installer is on github.com and the feed on raw.githubusercontent.com, and
+>   without an answer every check is refused.
+> - **`updateManifest: false`** says out loud what the 2026-11-15 amendment decided: `latest.yml` is not
+>   signed. `publish-update.yml` also rewrites it after the build, which a signature would not survive.
+> - **Installed copies on updater 6 cannot read v27's binary block map**; they fall back to a full
+>   download, which they already did, because the old version's block map lives under another release.
+> - **Not yet tried on Windows**: an installed copy updating itself across the change, as on 2026-11-15.
+
 ## 0007: RHX's own windows replace the recording pop-ups
 
 Ephymeris drew four recording pop-ups of its own: Spike Scope, PSTH, ISI and a probe map, each an OS

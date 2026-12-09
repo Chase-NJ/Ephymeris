@@ -47,7 +47,7 @@ jobs:
           cache: npm
       # Pinned: this copy ships inside the installer, and the action's default
       # picks up release candidates. Move it on purpose, after a lab compile.
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: arduino/setup-arduino-cli@v2.1.0 # the v2 tag is still 2.0.0, on the deprecated Node 20 runtime
         with:
           version: "1.5.1"
 
@@ -116,7 +116,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: arduino/setup-arduino-cli@v2.1.0 # the v2 tag is still 2.0.0, on the deprecated Node 20 runtime
         with:
           version: "1.5.1"
 

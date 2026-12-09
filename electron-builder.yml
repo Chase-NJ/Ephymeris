@@ -14,23 +14,29 @@ directories:
 # The app itself, in app.asar. The webview's libraries are already bundled into
 # dist/ by Vite, which is why package.json's `dependencies` holds only what the
 # main process loads (electron-updater).
-files:
-  - package.json
-  - dist/**/*
-  - dist-electron/**/*
-  - "!**/*.map"
+fileOptions:
+  files:
+    - package.json
+    - dist/**/*
+    - dist-electron/**/*
+    - "!**/*.map"
 
-# Beside app.asar under resources/, where `electron/launch.ts` finds them through
-# `process.resourcesPath`. Staged by scripts/package-resources.mjs.
-extraResources:
-  - from: build/resources/sidecar
-    to: sidecar
-  - from: build/resources/arduino
-    to: arduino
-  - from: build/resources/sketches
-    to: sketches
-  - from: build/resources/tasksim
-    to: tasksim
+  # Beside app.asar under resources/, where `electron/launch.ts` finds them through
+  # `process.resourcesPath`. Staged by scripts/package-resources.mjs.
+  extraResources:
+    - from: build/resources/sidecar
+      to: sidecar
+    - from: build/resources/arduino
+      to: arduino
+    - from: build/resources/sketches
+      to: sketches
+    - from: build/resources/tasksim
+      to: tasksim
+
+# The app has no native Node modules (electron-updater is plain JavaScript), so there is
+# nothing for @electron/rebuild to compile and node-gyp never runs.
+nativeModules:
+  npmRebuild: false
 
 win:
   target:
@@ -38,6 +44,11 @@ win:
       arch: [x64]
   icon: electron/icons/icon.ico
   artifactName: "${productName}-${version}-setup.${ext}"
+  # ADR 0006: an update is checked by its sha512 from the feed, over HTTPS, and the
+  # installer is not code-signed. electron-updater 7 otherwise refuses any update whose
+  # Authenticode signature it cannot match to a publisher; this writes
+  # `verifyUpdateCodeSignature: false` into app-update.yml so it checks the hash only.
+  verifyUpdateCodeSignature: false
 
 # Per user, no questions. App data
 # (`%APPDATA%\edu.hartlab.ephymeris`) is never the installer's to touch.
@@ -62,8 +73,9 @@ mac:
       arch: [arm64]
   icon: electron/icons/icon.icns
   category: public.app-category.education
-  identity: "-"
-  hardenedRuntime: false
+  sign:
+    identity: "-"
+    hardenedRuntime: false
   artifactName: "${productName}-${version}-arm64.${ext}"
 
 # The update feed (`electron/updater.ts`), baked into every copy as
@@ -77,3 +89,8 @@ publish:
 # Every build is a prerelease (1.1.3-alpha.214); keep the feed `latest.yml`
 # rather than `alpha.yml`.
 detectUpdateChannel: false
+
+# latest.yml is not signed: publish-update.yml rewrites each installer name in it to the
+# release asset's URL after the build, which a signature would not survive. An update is
+# held to the installer's sha512 from the feed, over HTTPS (ADR 0006).
+updateManifest: false

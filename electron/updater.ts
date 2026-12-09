@@ -5,7 +5,9 @@
  * The feed is the `generic` provider `electron-builder.yml` names, baked into
  * the installed copy as `resources/app-update.yml`: a `latest.yml` naming the
  * installer and its sha512. The download is refused unless its hash matches
- * (ADR 0006: hash only, over HTTPS from the repository).
+ * (ADR 0006: hash only, over HTTPS from the repository). The installer is not
+ * code-signed, so `app-update.yml` turns the Authenticode check off
+ * (`win.verifyUpdateCodeSignature: false` in `electron-builder.yml`).
  *
  * The webview asks; this does the work, because only the shell can stop the
  * sidecar first. Whether it is safe to install is the webview's call
@@ -13,7 +15,7 @@
  */
 
 import { app } from "electron";
-import updaterPackage from "electron-updater";
+import { NsisUpdater } from "electron-updater";
 
 import type { UpdateInfo } from "./bridge.js";
 import type { Sidecar } from "./sidecar.js";
@@ -36,7 +38,7 @@ export function updatesSupported(): boolean {
 }
 
 export class Updater {
-  private readonly updater = new updaterPackage.NsisUpdater();
+  private readonly updater = new NsisUpdater();
   private available = false;
   private installing = false;
 
@@ -44,7 +46,7 @@ export class Updater {
     const updater = this.updater;
     // Every step is the operator's click, never the updater's own idea.
     updater.autoDownload = false;
-    updater.autoInstallOnAppQuit = false;
+    updater.autoInstallEvent = "manual";
     // Every build is a prerelease (`1.1.3-alpha.214`); without these the
     // updater would look for `alpha.yml` and ignore newer prereleases.
     // Setting the channel turns downgrades on, so they go back off after it:
@@ -54,6 +56,10 @@ export class Updater {
     updater.allowDowngrade = false;
     // The feed names a full installer, never a web installer that fetches the app.
     updater.disableWebInstaller = true;
+    // The installer is a release asset on github.com, another origin than the feed on
+    // raw.githubusercontent.com. Nothing the updater sends is a credential, but without
+    // an answer here every check is refused.
+    updater.crossOriginHeaders = () => [];
     updater.logger = console;
   }
 
@@ -87,7 +93,7 @@ export class Updater {
       await this.sidecar.stop(SIDECAR_STOP_GRACE_MS);
       // Not silent: the installer shows its progress window. Then the new
       // copy starts.
-      this.updater.quitAndInstall(false, true);
+      this.updater.quitAndInstall({ isSilent: false, isForceRunAfter: true });
     } finally {
       this.updater.off("download-progress", onProgress);
       this.installing = false;

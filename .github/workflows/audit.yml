@@ -1,0 +1,32 @@
+# npm advisories against scripts/audit-allowed.json (docs/DEVELOPING.md#npm-advisories).
+#
+# Advisories are published whether or not anything here changed, so this runs weekly as
+# well as on a dependency change, instead of in check.yml, where a new advisory would turn
+# every unrelated PR red.
+
+name: Audit
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json, package-lock.json, scripts/audit.mjs, scripts/audit-allowed.json]
+  pull_request:
+    paths: [package.json, package-lock.json, scripts/audit.mjs, scripts/audit-allowed.json]
+  schedule:
+    - cron: "0 13 * * 1" # Mondays, 13:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read # checkout only
+
+jobs:
+  npm:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # Reads package-lock.json only; no install.
+      - run: npm run audit:deps

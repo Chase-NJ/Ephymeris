@@ -1,0 +1,4 @@
+{
+  "_": "Advisories `npm run audit:deps` lets stand, each because no release of its parent fixes it yet and the code it affects does not run on untrusted input here. Only devDependencies may appear (the audit refuses any advisory in what ships). An entry fails the audit once its advisory is gone (delete it) or its review date passes (re-check, then move the date or fix). See docs/DEVELOPING.md#npm-advisories.",
+  "allowed": []
+}

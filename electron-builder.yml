@@ -81,9 +81,11 @@ mac:
 # The update feed (`electron/updater.ts`), baked into every copy as
 # resources/app-update.yml. `latest.yml` is written to the `updates` branch by
 # publish-update.yml; nothing is ever published from here (`--publish never`).
+# Copies built before the move to Hart-Labs still ask Chase-NJ/Ephymeris, which
+# works only while that name stays unused (ADR 0006, 2026-12-09 amendment).
 publish:
   provider: generic
-  url: https://raw.githubusercontent.com/Chase-NJ/Ephymeris/updates
+  url: https://raw.githubusercontent.com/Hart-Labs/Ephymeris/updates
   channel: latest
 
 # Every build is a prerelease (1.1.3-alpha.214); keep the feed `latest.yml`

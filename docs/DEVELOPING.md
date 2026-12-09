@@ -19,7 +19,7 @@ Ephymeris is three processes: a desktop shell (`electron/`), a React webview (`s
 
 ```bash
 arduino-cli core update-index && arduino-cli core install arduino:avr
-git clone https://github.com/Chase-NJ/Ephymeris.git
+git clone https://github.com/Hart-Labs/Ephymeris.git
 cd Ephymeris && npm install
 ```
 

@@ -248,6 +248,18 @@ written in TypeScript, and leave the sidecar, the webview and the wire as they a
 >   download, which they already did, because the old version's block map lives under another release.
 > - **Not yet tried on Windows**: an installed copy updating itself across the change, as on 2026-11-15.
 
+> **Amendment, 2026-12-09: the repository moved to `Hart-Labs/Ephymeris`.** A GitHub organization
+> transfer, so "the repository stays at `Chase-NJ/Ephymeris`" above no longer holds.
+>
+> - **New builds carry `raw.githubusercontent.com/Hart-Labs/Ephymeris/updates`.** `publish-update.yml`
+>   names release assets from `${GITHUB_REPOSITORY}`, so it followed the move unchanged.
+> - **Copies already installed keep asking the old address until they install a build made after the
+>   move.** GitHub still serves a transferred repository there: on 2026-12-09 the old feed's
+>   `latest.yml` and `latest.json` both answered 200 with no redirect. That lasts only while nothing
+>   else takes the name. **Never create or fork a repository named `Ephymeris` in the `Chase-NJ`
+>   account**: it ends the redirect and strands every copy not yet updated, Tauri copies on
+>   `latest.json` included.
+
 ## 0007: RHX's own windows replace the recording pop-ups
 
 Ephymeris drew four recording pop-ups of its own: Spike Scope, PSTH, ISI and a probe map, each an OS

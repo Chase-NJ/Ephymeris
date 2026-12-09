@@ -1,8 +1,8 @@
 # Ephymeris
 
-[![Check](https://github.com/Chase-NJ/Ephymeris/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Chase-NJ/Ephymeris/actions/workflows/check.yml)
-[![License](https://img.shields.io/github/license/Chase-NJ/Ephymeris)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Chase-NJ/Ephymeris?include_prereleases)](https://github.com/Chase-NJ/Ephymeris/releases)
+[![Check](https://github.com/Hart-Labs/Ephymeris/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Hart-Labs/Ephymeris/actions/workflows/check.yml)
+[![License](https://img.shields.io/github/license/Hart-Labs/Ephymeris)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Hart-Labs/Ephymeris?include_prereleases)](https://github.com/Hart-Labs/Ephymeris/releases)
 
 Ephymeris is the Hart Lab's desktop app for rodent behaviour sessions. It runs up to six behaviour boxes,
 each driven by an Arduino Mega2560 board, and records what every animal does into that animal's own file
@@ -125,7 +125,7 @@ Arduino Mega2560 R3 boards, each wired into a box and connected by USB. Genuine 
 CH340 clones need the CH340 driver. Intan RHX on the same PC is optional.
 
 1. Download `Ephymeris-<version>-setup.exe` from the newest
-   [release](https://github.com/Chase-NJ/Ephymeris/releases) and run it. It installs for your Windows
+   [release](https://github.com/Hart-Labs/Ephymeris/releases) and run it. It installs for your Windows
    user only, into `%LOCALAPPDATA%\Programs\Ephymeris`.
 2. The installer is not code-signed, so Windows shows **"Windows protected your PC"**: click **More
    info**, then **Run anyway**.

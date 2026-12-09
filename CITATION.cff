@@ -11,8 +11,8 @@ authors:
     given-names: Chase Nathaniel
     affiliation: Hart Lab, University of Maryland
     orcid: "https://orcid.org/0009-0008-4135-5787"
-repository-code: "https://github.com/Chase-NJ/Ephymeris"
-url: "https://github.com/Chase-NJ/Ephymeris/releases"
+repository-code: "https://github.com/Hart-Labs/Ephymeris"
+url: "https://github.com/Hart-Labs/Ephymeris/releases"
 license: MIT
 keywords:
   - neuroscience

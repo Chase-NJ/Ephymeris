@@ -439,7 +439,7 @@ describe("applyParsedProbeMap", () => {
 });
 
 // A parse in flight when the sidecar disconnects must parse again on
-// reconnect; a file the sidecar refused must not be retried (Chase-NJ/Ephymeris#76).
+// reconnect; a file the sidecar refused must not be retried (Hart-Labs/Ephymeris#76).
 describe("failedProbeMapParse", () => {
   const refused = new SidecarCommandError({ code: ERR.INTAN_NOT_READY, message: "not a probe map", detail: null });
 

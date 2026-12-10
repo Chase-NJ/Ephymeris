@@ -201,6 +201,22 @@ runs: the app has no native modules, and `nativeModules.npmRebuild: false` in `e
 
 Dependabot (`.github/dependabot.yml`) opens a weekly PR of in-range bumps and one per major.
 
+### Workflow actions
+
+The Hart-Labs organization lets workflows run only GitHub's own actions (`actions/*`) and actions in
+Hart-Labs repositories. The two others the workflows need run from Hart-Labs forks, pinned to a commit:
+
+| Action | Fork | Pinned to | Used by |
+|---|---|---|---|
+| `arduino/setup-arduino-cli` | `Hart-Labs/setup-arduino-cli` | `v2.1.0` (`b3cda96`) | `check.yml`, `installer.yml` |
+| `samypr100/setup-dev-drive` | `Hart-Labs/setup-dev-drive` | `v4.1.0` (`562171f`) | `check.yml` |
+
+A fork changes only when someone moves it, so a build years from now runs the same code, even if the
+upstream repository moves or goes away. **To move one:** read the upstream release, run
+`gh repo sync Hart-Labs/<fork>` so the new commit is on the fork's own branch, then pin its full hash with
+the version in a comment. Pin only a commit the fork itself holds: GitHub also resolves a hash from
+anywhere in the fork's network, which would quietly depend on upstream again.
+
 ## Open issues
 
 ### Not yet done
